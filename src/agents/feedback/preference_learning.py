@@ -16,7 +16,9 @@ from src.state.schema import (
     DietaryPreference,
     UserInsight,
     ExtractedPreferences,
+    PreferenceItem,
 )
+from src.utils.messages import last_user_text
 
 
 EMBEDDING_DIM = 384
@@ -67,6 +69,7 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
     """
     lower = text.lower().strip()
     insights: List[UserInsight] = []
+    items: List[PreferenceItem] = []
     dietary_list: List[DietaryPreference] = []
     interests_list: List[str] = []
     budget_level: Optional[str] = None
@@ -184,11 +187,6 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         ))
 
     # 4. Interests & Activity Passions
-    # TODO (Problem 12): Preferences can be saved backwards.
-    # Input like "I don't like museums, remove it" stores "museums" as an active interest because there
-    # is no negation detection and no like/avoid polarity in the schema.
-    # Implement negation parsing (e.g. "don't like", "avoid", "hate", "no") and split interests into
-    # `liked_interests` vs `avoided_interests` (or add an `avoid` polarity flag).
     interest_keywords = {
         "historical sites": ["historical", "ancient", "temple", "pharaoh", "pyramid", "ruins"],
         "museums": ["museum", "antiquities", "exhibits", "artifacts"],
@@ -198,9 +196,52 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         "nightlife": ["nightlife", "clubs", "bars", "evening entertainment"],
         "photography": ["photography", "scenic views", "sunset", "photo spots"],
     }
+    is_trip_adjustment = bool(
+        re.search(
+            r"\b(?:remove|delete|cancel|drop|change|modify|replace|reschedule|move)\b",
+            lower,
+        )
+    )
 
     for interest_name, kw_list in interest_keywords.items():
-        if any(kw in lower for kw in kw_list):
+        matched_keyword = None
+        for keyword in kw_list:
+            plural_suffix = "" if keyword.endswith("s") else "s?"
+            if re.search(rf"\b{re.escape(keyword)}{plural_suffix}\b", lower):
+                matched_keyword = keyword
+                break
+        if matched_keyword:
+            negation = (
+                r"(?:don't|do\s+not|never|hate|dislike|avoid|not\s+a\s+fan\s+of|"
+                r"no\s+more|skip)"
+            )
+            keyword_pattern = re.escape(matched_keyword)
+            if not matched_keyword.endswith("s"):
+                keyword_pattern += "s?"
+            is_avoided = re.search(
+                rf"\b{negation}\b(?:[\W_]+\w+){{0,4}}[\W_]+{keyword_pattern}\b",
+                lower,
+            )
+            if is_avoided:
+                items.append(PreferenceItem(
+                    category="interest",
+                    value=interest_name,
+                    polarity="avoid",
+                    evidence=text,
+                ))
+                insights.append(UserInsight(
+                    insight_type="interest",
+                    key=interest_name,
+                    value=interest_name,
+                    polarity="avoid",
+                    tags=["interest", "avoid", interest_name.replace(" ", "_")],
+                    raw_text=f"Avoids {interest_name}.",
+                    confidence=0.88,
+                    embedding=compute_insight_embedding(f"avoid travel interest {interest_name}")
+                ))
+                continue
+            if is_trip_adjustment:
+                continue
             interests_list.append(interest_name)
             insights.append(UserInsight(
                 insight_type="interest",
@@ -226,7 +267,7 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         ))
 
     # Fallback generic insight if no specific patterns matched but text has substance
-    if not insights and len(lower.split()) >= 2:
+    if not insights and not is_trip_adjustment and len(lower.split()) >= 2:
         clean_note = re.sub(r"^(i prefer|i like|keep in mind that)\s*", "", lower).strip()
         generic_key = re.sub(r"[^\w\s]", "", clean_note).replace(" ", "_")[:30]
         insights.append(UserInsight(
@@ -245,7 +286,8 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         budget_level=budget_level,
         accessibility_needs=accessibility_list,
         travel_habits=habits_list,
-        insights=insights
+        insights=insights,
+        items=items,
     )
 
 
@@ -255,13 +297,7 @@ def insight_extractor_node(state: Dict[str, Any]) -> Dict[str, Any]:
     Distills user input text into structured tags, habits, and vector embeddings,
     saving them to pending state for the LTM Profile Update node.
     """
-    messages = state.get("messages", [])
-    user_prompt = ""
-    if messages:
-        last = messages[-1]
-        user_prompt = last[1] if isinstance(last, tuple) else getattr(last, "content", str(last))
-    elif state.get("user_query"):
-        user_prompt = str(state.get("user_query"))
+    user_prompt = last_user_text(state)
 
     # Extract structured preferences
     extracted = extract_preference_insights(user_prompt)
@@ -291,12 +327,7 @@ def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
     if pending and isinstance(pending, dict):
         extracted = ExtractedPreferences(**pending)
     else:
-        messages = state.get("messages", [])
-        prompt = ""
-        if messages:
-            last = messages[-1]
-            prompt = last[1] if isinstance(last, tuple) else getattr(last, "content", str(last))
-        extracted = extract_preference_insights(prompt)
+        extracted = extract_preference_insights(last_user_text(state))
 
     # Persistently update LTM profile store
     result = ProfileService.default().apply_extracted_with_changes(
@@ -332,12 +363,6 @@ def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
         )
     elif fb_type == "both":
         # Compound intent: preference saved, proceed to modify the itinerary
-        # TODO (Problem 11): The "both" feedback path is broken.
-        # ltm_preference_update_node appends its AI confirmation message to `messages`.
-        # When itinerary_modifier_node runs next, it reads `messages[-1]` and ends up parsing
-        # " Saved your preference..." as the user's request.
-        # Either pass the original user request explicitly (e.g. in `state["user_query"]` or `modification_intent`)
-        # or have the modifier filter messages for the last HumanMessage.
         next_node = "itinerary_modifier"
         confirm_msg = (
             f"Saved your preference for **{summary_phrase}** to your travel profile. "

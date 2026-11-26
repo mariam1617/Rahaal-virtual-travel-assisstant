@@ -138,9 +138,15 @@ def _merge_legacy(p: UserPreferences, ex: ExtractedPreferences) -> ApplyResult:
     dietary = list(dict.fromkeys([*p.dietary, *ex.dietary]))
     if ex.dietary:
         dietary = [d for d in dietary if d != DietaryPreference.NONE]
+    item_values = {
+        _key(item.value) for item in ex.items if item.category == "interest"
+    }
+    legacy_interests = {
+        value for value in ex.interests if _key(value) not in item_values
+    }
     merged = p.model_copy(deep=True, update={
         "dietary": dietary,
-        "liked_interests": sorted(set(p.liked_interests) | set(ex.interests)),
+        "liked_interests": sorted(set(p.liked_interests) | legacy_interests),
         "budget_level": ex.budget_level or p.budget_level,
         "accessibility_needs": sorted(set(p.accessibility_needs or []) | set(ex.accessibility_needs)),
         "travel_habits": sorted(set(p.travel_habits) | set(ex.travel_habits)),

@@ -35,7 +35,7 @@ def test_changes_include_legacy_additions_and_item_inversion():
 
     assert result.profile.liked_interests == []
     assert result.profile.avoided_interests == ["museums"]
-    assert result.changes == ["liked: museums", "avoided: museums (was liked)"]
+    assert result.changes == ["avoided: museums"]
 
 
 def test_interest_polarity_inverts_and_plural_singular_matches():

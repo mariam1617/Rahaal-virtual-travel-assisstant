@@ -7,12 +7,15 @@ Story 5.3: Insight Extractor & Long-Term Preference Learning
 import pytest
 from pydantic import ValidationError
 from langchain_core.messages import HumanMessage
+from src.agents.feedback import itinerary_update
 
 from src.state.schema import (
+    ExtractedPreferences,
     FeedbackClassification,
     FeedbackType,
     GeneratedPlan,
     ItineraryDay,
+    PreferenceItem,
     TripRequirements,
     UserPreferences,
     DietaryPreference,
@@ -140,6 +143,8 @@ from src.agents.feedback.itinerary_update import (
     validate_plan_through_planner_loops,
     itinerary_modifier_node,
 )
+from src.services.profile_service import merge_extracted
+from src.utils.messages import last_user_text
 
 
 def _create_sample_test_plan() -> GeneratedPlan:
@@ -397,6 +402,67 @@ def test_extract_preference_insights_luxury_and_interests():
     assert any("luxury" in tag for i in pref.insights for tag in i.tags)
 
 
+@pytest.mark.parametrize(
+    ("text", "polarity"),
+    [
+        ("I hate museums", "avoid"),
+        ("I don't like museums", "avoid"),
+        ("no more museums", "avoid"),
+        ("I love museums", "like"),
+    ],
+)
+def test_extract_preference_insights_interest_polarity(text, polarity):
+    extracted = extract_preference_insights(text)
+    if polarity == "avoid":
+        assert extracted.interests == []
+        assert [(item.value, item.polarity) for item in extracted.items] == [
+            ("museums", "avoid")
+        ]
+        assert extracted.insights[0].polarity == "avoid"
+    else:
+        assert extracted.interests == ["museums"]
+        assert not extracted.items
+        assert extracted.insights[0].polarity == "like"
+
+
+def test_trip_modification_does_not_create_interest_preference():
+    extracted = extract_preference_insights("remove the museum on day 2")
+
+    assert extracted.interests == []
+    assert extracted.items == []
+    assert extracted.insights == []
+
+
+def test_preference_items_take_precedence_over_legacy_interest_values():
+    profile = UserPreferences(user_id="merge-test", name="Tester")
+    extracted = ExtractedPreferences(
+        interests=["museums"],
+        items=[
+            PreferenceItem(category="interest", value="museums", polarity="avoid")
+        ],
+    )
+
+    merged = merge_extracted(profile, extracted)
+
+    assert "museums" not in merged.liked_interests
+    assert "museums" in merged.avoided_interests
+
+
+@pytest.mark.parametrize(
+    ("messages", "expected"),
+    [
+        ([("user", "First"), ("assistant", "Reply"), ("human", "Latest")], "Latest"),
+        ([{"role": "user", "content": "Question"}, {"role": "assistant", "content": "Reply"}], "Question"),
+        ([HumanMessage(content="Human question")], "Human question"),
+        ([("assistant", "Reply")], "Fallback"),
+    ],
+)
+def test_last_user_text_supports_message_shapes_and_fallback(messages, expected):
+    state = {"messages": messages, "user_query": "Fallback"}
+
+    assert last_user_text(state) == expected
+
+
 def test_insight_extractor_node():
     """Tests the insight_extractor_node updates state and routes to ltm_updater."""
     state = {
@@ -539,15 +605,28 @@ def test_feedback_subgraph_e2e_preference_learning():
     assert "morning flights" in result["user_preferences"].travel_habits
 
 
-def test_feedback_subgraph_e2e_compound():
+def test_feedback_subgraph_e2e_compound(monkeypatch):
     """End-to-end execution of compound request (both preference + trip adjustment)."""
     _ensure_test_user("e2e_user_compound")
     plan = _create_sample_test_plan()
+    user_message = (
+        "I am vegetarian, so please change tonight's dinner to a vegetarian restaurant"
+    )
+    parsed_prompts = []
+    original_parser = itinerary_update.parse_modification_request
+
+    def capture_parse_prompt(prompt, current_plan=None):
+        parsed_prompts.append(prompt)
+        return original_parser(prompt, current_plan)
+
+    monkeypatch.setattr(
+        itinerary_update, "parse_modification_request", capture_parse_prompt
+    )
     input_state = {
         "user_id": "e2e_user_compound",
         "current_plan": plan,
         "trip_requirements": TripRequirements(destination="Cairo", total_budget=300.0),
-        "messages": [("user", "I am vegetarian, so please change tonight's dinner to a vegetarian restaurant")]
+        "messages": [("user", user_message)]
     }
 
     result = feedback_app.invoke(
@@ -556,6 +635,7 @@ def test_feedback_subgraph_e2e_compound():
     )
 
     assert result["feedback_type"] == "both"
+    assert parsed_prompts == [user_message]
     # Preference was saved to LTM
     assert DietaryPreference.VEGETARIAN in result["user_preferences"].dietary
     # Itinerary dinner was modified
