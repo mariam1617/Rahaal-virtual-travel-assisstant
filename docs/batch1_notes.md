@@ -36,3 +36,12 @@ The complete baseline is `45 failed, 269 passed, 4 xfailed` (see `docs/batch1_be
 - Approval lifecycle: `pending_approval` is initialized/cleared in session state, set from the interrupt in `handle_prompt` with that exact supervisor thread ID and `use_supervisor=True`, read in `render_approval_panel`, and resumed there with `Command(resume=...)`; current code always resumes `planner_app`.
 - Invoke/stream sites: `app.py` invokes planner, tourist-help, feedback, execution, planner resume, execution after approval, and supervisor; `src/api/feedback.py` invokes feedback; `src/api/planner.py` invokes planner; `src/runner.py` invokes its supplied graph. No `.stream(` call sites found in those files.
 - `plan_version`: no helper exists; occurrences are approval payload/state fields and HITL validation. `last_user_text`: no helper exists.
+
+## Step 1 — resume on the owning graph
+
+- Overlap check: `origin/develop` remains unavailable. `origin/feat/hitl-approval-flow` contains `fb2f8e0`, which changed approval UI handling but still calls `planner_app.invoke` for resume; this step is not already implemented, so it was preserved and the focused fix proceeded.
+- Added `resume_target` to `src/runner.py`; approval now chooses the cached supervisor graph when `use_supervisor` is true and the planner graph otherwise, with the original pending `thread_id`. The supervisor pending ID is assigned from the same `supervisor_config` used for its invocation.
+- If resume returns another interrupt, `pending_approval` is refreshed with its plan, payload, graph choice, and same thread; otherwise the existing approval/rejection and execution handling continues.
+- `tests/test_resume_same_graph.py`: 3 passed, covering same-supervisor/thread approval and both graph-selection cases. No LLM getters are enabled and the scenario tests are offline-stubbed.
+- Post-change full suite: `45 failed, 272 passed, 4 xfailed`; compared with baseline, there are no new failures and no previously failing tests disappeared. See `docs/batch1_after.txt`; pre-existing failures are not fixed here.
+- Manual UI check not run: local `AppTest` cannot render the app because the installed Streamlit `container()` rejects the `key` argument (`TypeError` before the UI loads). The same-graph integration test verifies approval resume, but does not claim the requested button-level approve/reject check.

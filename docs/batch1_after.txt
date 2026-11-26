@@ -1,0 +1,2952 @@
+..................xxxx.................................................. [ 22%]
+....F......FF.....................................................F..... [ 44%]
+.........................F....................F...F..F.................F [ 67%]
+F......................................FFFF.FFFFFF....................FF [ 89%]
+FF..FFFFFFFF.FF..FF.FFFFFFF.F..F.                                        [100%]
+================================== FAILURES ===================================
+__________________ test_profile_store_vector_insight_search ___________________
+
+    def test_profile_store_vector_insight_search():
+        """Validates semantic search over historical preference insights."""
+        user_id = "search_user_test"
+        _ensure_test_user(user_id)
+        extracted = extract_preference_insights("I prefer morning flights and luxury 5-star hotels")
+        ProfileStore.update_user_preferences(user_id, extracted)
+    
+        # Search uses token overlap, not semantic similarity.
+        results = ProfileStore.search_user_insights(user_id, query="morning flights", top_k=2)
+        assert len(results) >= 1
+        top_hit = results[0]
+>       assert top_hit["key"] == "morning_flights"
+E       AssertionError: assert 'morning_flight' == 'morning_flights'
+E         - morning_flights
+E         ?               -
+E         + morning_flight
+
+tests\test_feedback.py:464: AssertionError
+______________________ test_api_feedback_trip_adjustment ______________________
+
+    def test_api_feedback_trip_adjustment():
+        """Tests POST /api/v1/feedback/process for trip adjustment."""
+        client = TestClient(app)
+        plan = _create_sample_test_plan()
+    
+        payload = {
+            "user_id": "api_feedback_user",
+            "message": "Change dinner to an Italian restaurant",
+            "current_plan": plan.model_dump(),
+            "trip_requirements": {"destination": "Cairo", "total_budget": 500.0}
+        }
+    
+>       response = client.post("/api/v1/feedback/process", json=payload)
+
+tests\test_feedback.py:602: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:1198: in post
+    return self.request(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:518: in request
+    return super().request(
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:791: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:988: in send
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:982: in send
+    response.read()
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:890: in read
+    self._content = b"".join(self.iter_bytes())
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:906: in iter_bytes
+    for raw_bytes in self.iter_raw():
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:961: in iter_raw
+    for raw_stream_bytes in self.stream:
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:138: in __iter__
+    yield from self._stream
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:384: in iter_body
+    exit_stack.close()
+C:\Users\Habib\anaconda3\Lib\contextlib.py:618: in close
+    self.__exit__(None, None, None)
+C:\Users\Habib\anaconda3\Lib\contextlib.py:610: in __exit__
+    raise exc_details[1]
+C:\Users\Habib\anaconda3\Lib\contextlib.py:595: in __exit__
+    if cb(*exc_details):
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:399: in close_app
+    raise exception
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:366: in run_app
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\applications.py:1224: in __call__
+    await super().__call__(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:186: in __call__
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:2929: in app
+    await route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1916: in handle
+    await self.original_router.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:3015: in handle
+    await included_router._handle_selected(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1945: in _handle_selected
+    await original_route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1373: in handle
+    await effective_context.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:175: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:161: in app
+    response = await f(request)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:762: in app
+    raw_response = await run_endpoint_function(
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:383: in run_endpoint_function
+    return await run_in_threadpool(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\concurrency.py:34: in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\to_thread.py:65: in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:2779: in run_sync_in_worker_thread
+    return await future
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:1124: in run
+    result = context.run(func, *args)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_api.py:244: in _run_sync_endpoint
+    return function(**arguments)
+src\api\feedback.py:52: in process_user_feedback
+    profile_obj = ProfileStore.get_user_profile(request.user_id) or ProfileStore.ensure_user_profile(request.user_id)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cls = <class 'src.db.profile_store.ProfileStore'>, user_id = 'api_feedback_user'
+name = 'Traveler'
+
+    @classmethod
+    def ensure_user_profile(cls, user_id: str, name: str = "Traveler") -> UserPreferences:
+        """
+        DEPRECATED: Retrieves existing profile or initializes a new default profile in store.
+        Raises UnknownUserError if the user is not registered.
+        """
+        svc = cls._get_service()
+        if not svc.is_registered(user_id):
+>           raise UnknownUserError(f"User '{user_id}' is not registered.")
+E           src.services.profile_service.UnknownUserError: User 'api_feedback_user' is not registered.
+
+src\db\profile_store.py:51: UnknownUserError
+____________________ test_api_feedback_preference_learning ____________________
+
+    def test_api_feedback_preference_learning():
+        """Tests POST /api/v1/feedback/process for preference learning."""
+        client = TestClient(app)
+    
+        payload = {
+            "user_id": "api_pref_user",
+            "message": "I prefer morning flights and luxury hotels",
+        }
+    
+>       response = client.post("/api/v1/feedback/process", json=payload)
+
+tests\test_feedback.py:619: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:1198: in post
+    return self.request(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:518: in request
+    return super().request(
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:791: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:988: in send
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:982: in send
+    response.read()
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:890: in read
+    self._content = b"".join(self.iter_bytes())
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:906: in iter_bytes
+    for raw_bytes in self.iter_raw():
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:961: in iter_raw
+    for raw_stream_bytes in self.stream:
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:138: in __iter__
+    yield from self._stream
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:384: in iter_body
+    exit_stack.close()
+C:\Users\Habib\anaconda3\Lib\contextlib.py:618: in close
+    self.__exit__(None, None, None)
+C:\Users\Habib\anaconda3\Lib\contextlib.py:610: in __exit__
+    raise exc_details[1]
+C:\Users\Habib\anaconda3\Lib\contextlib.py:595: in __exit__
+    if cb(*exc_details):
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:399: in close_app
+    raise exception
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:366: in run_app
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\applications.py:1224: in __call__
+    await super().__call__(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:186: in __call__
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:2929: in app
+    await route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1916: in handle
+    await self.original_router.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:3015: in handle
+    await included_router._handle_selected(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1945: in _handle_selected
+    await original_route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1373: in handle
+    await effective_context.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:175: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:161: in app
+    response = await f(request)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:762: in app
+    raw_response = await run_endpoint_function(
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:383: in run_endpoint_function
+    return await run_in_threadpool(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\concurrency.py:34: in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\to_thread.py:65: in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:2779: in run_sync_in_worker_thread
+    return await future
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:1124: in run
+    result = context.run(func, *args)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_api.py:244: in _run_sync_endpoint
+    return function(**arguments)
+src\api\feedback.py:52: in process_user_feedback
+    profile_obj = ProfileStore.get_user_profile(request.user_id) or ProfileStore.ensure_user_profile(request.user_id)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+cls = <class 'src.db.profile_store.ProfileStore'>, user_id = 'api_pref_user'
+name = 'Traveler'
+
+    @classmethod
+    def ensure_user_profile(cls, user_id: str, name: str = "Traveler") -> UserPreferences:
+        """
+        DEPRECATED: Retrieves existing profile or initializes a new default profile in store.
+        Raises UnknownUserError if the user is not registered.
+        """
+        svc = cls._get_service()
+        if not svc.is_registered(user_id):
+>           raise UnknownUserError(f"User '{user_id}' is not registered.")
+E           src.services.profile_service.UnknownUserError: User 'api_pref_user' is not registered.
+
+src\db\profile_store.py:51: UnknownUserError
+___________ test_poor_plan_preserves_best_effort_status_and_warning ___________
+
+    def test_poor_plan_preserves_best_effort_status_and_warning():
+        """Verify Poor evaluation keeps a reviewable but non-executable plan."""
+        plan = GeneratedPlan(plan_id="poor_1", title="Needs Review")
+        evaluated = plan_evaluation_node({
+            "current_plan": plan,
+            "advanced_errors": ["Unresolved conflict", "Missing access"],
+            "messages": [],
+        })
+        result = plan_evaluation_fallback_node(evaluated)
+    
+>       assert result["plan_quality"] == "Poor"
+E       KeyError: 'plan_quality'
+
+tests\test_planner.py:407: KeyError
+_ test_supervisor_classification_benchmark[I want to visit Luxor and Aswan next month-planner-True] _
+
+query = 'I want to visit Luxor and Aswan next month'
+expected_target = 'planner', expected_scoped = True
+
+    @pytest.mark.parametrize("query,expected_target,expected_scoped", [
+        # Planner
+        ("Plan a 3-day itinerary in Cairo on a budget", "planner", True),
+        ("I want to visit Luxor and Aswan next month", "planner", True),
+        ("Give me a schedule for visiting the Pyramids and Egyptian Museum", "planner", True),
+    
+        # Tourist Help
+        ("Do US passport holders need a visa on arrival in Egypt?", "tourist_help", True),
+        ("What is the emergency number for the Tourist Police in Cairo?", "tourist_help", True),
+        ("Where can I eat authentic Koshary near me right now?", "tourist_help", True),
+        ("What is the dress code for visiting mosques in Cairo?", "tourist_help", True),
+    
+        # Execution
+        ("Book a flight ticket to Cairo for next Tuesday", "execution", True),
+        ("Reserve my GoBus seats to Hurghada", "execution", True),
+        ("Sync my confirmed itinerary to Google Calendar", "execution", True),
+    
+        # Feedback
+        ("Please change my plan and remove the museum on day 2", "feedback", True),
+        ("I want to modify the hotel in Alexandria", "feedback", True),
+    
+        # Out of Scope (Geographic Exclusion)
+        ("Plan a 4-day romantic vacation to Paris", "out_of_scope", False),
+        ("Can you find me top hotels in Dubai?", "out_of_scope", False),
+        ("I want to visit Tokyo and Kyoto for cherry blossom season", "out_of_scope", False),
+        ("What is the weather in London this weekend?", "out_of_scope", False),
+    
+        # Ambiguous / Low Confidence (Fallback to Profiling)
+        ("Hello", "profiling", True),
+        ("Hi there", "profiling", True),
+        ("Help me", "profiling", True),
+    ])
+    def test_supervisor_classification_benchmark(query: str, expected_target: str, expected_scoped: bool):
+        decision = heuristic_fallback_classifier(query)
+>       assert decision.target == expected_target, f"Failed for query: '{query}' -> got {decision.target}, expected {expected_target}"
+E       AssertionError: Failed for query: 'I want to visit Luxor and Aswan next month' -> got profiling, expected planner
+E       assert 'profiling' == 'planner'
+E         - planner
+E         + profiling
+
+tests\test_supervisor.py:106: AssertionError
+__________ test_supervisor_router_records_low_confidence_adjustment ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021B6C7755B0>
+
+    def test_supervisor_router_records_low_confidence_adjustment(monkeypatch):
+        monkeypatch.setenv("ROUTER_CONFIDENCE_THRESHOLD", "0.65")
+        monkeypatch.setattr(
+            "src.agents.supervisor.router.get_router_llm",
+            lambda: None,
+        )
+    
+        result = supervisor_router_node({
+            "messages": [("user", "Hello")],
+        })
+    
+        assert result["next_agent"] == "profiling"
+>       assert "Low confidence" in result["routing_reason"]
+E       AssertionError: assert 'Low confidence' in 'Ambiguous or introductory intent with insufficient details. Routing to profiling interviewer. (confidence=0.50, threshold=0.65)'
+
+tests\test_supervisor.py:157: AssertionError
+______________________ test_context_hydration_known_user ______________________
+
+    def test_context_hydration_known_user():
+        """Verify known user preferences are loaded before routing."""
+        result = hydrate_context_node({"user_id": "user_101", "current_location": "Cairo"})
+    
+        assert result["context_loaded"] is True
+        assert result["user_preferences"].user_id == "user_101"
+>       assert result["current_location"] == "Cairo"
+E       KeyError: 'current_location'
+
+tests\test_supervisor.py:208: KeyError
+_____________ test_supervisor_graph_unknown_user_enters_profiling _____________
+
+    def test_supervisor_graph_unknown_user_enters_profiling():
+        """Verify unknown-user context gating occurs before Supervisor classification."""
+        graph = create_supervisor_graph()
+        result = graph.invoke({
+            "user_id": "unknown_user",
+            "messages": [("user", "Plan a 3-day itinerary for Cairo")],
+        })
+    
+>       assert result["needs_profiling"] is True
+E       assert False is True
+
+tests\test_supervisor.py:249: AssertionError
+__________________ test_help_verification_node_pass_through ___________________
+
+    def test_help_verification_node_pass_through():
+        """Verify LangGraph node preserves grounded response and sets verification flags."""
+        state = {
+            "user_query": "Need Tourist Police in Luxor",
+            "retrieved_context": "Tourist Police nationwide: 126.",
+            "candidate_response": "Call the Egyptian Tourist Police directly at 126.",
+            "help_domain": "emergency",
+            "messages": [("user", "Need Tourist Police in Luxor")]
+        }
+        updated = help_verification_node(state)
+>       assert updated["is_verified"] is True
+E       assert False is True
+
+tests\test_tourist_help.py:169: AssertionError
+_________ test_help_verification_node_replaces_hallucinated_emergency _________
+
+    def test_help_verification_node_replaces_hallucinated_emergency():
+        """Verify LangGraph node intercepts hallucinated 911 and replaces it with safe fallback."""
+        state = {
+            "user_query": "I am being followed in Cairo",
+            "retrieved_context": "Tourist Police: 126.",
+            "candidate_response": "Run into a shop and call 911 or 999 immediately!",
+            "help_domain": "emergency",
+            "messages": [("user", "I am being followed in Cairo")]
+        }
+        updated = help_verification_node(state)
+        assert updated["is_verified"] is False
+        assert "911" not in updated["verified_response"]
+        assert "126" in updated["verified_response"]
+>       assert len(updated["errors"]) > 0
+E       assert 0 > 0
+E        +  where 0 = len([])
+
+tests\test_tourist_help.py:187: AssertionError
+__________________ test_tourist_help_subgraph_emergency_flow __________________
+
+    def test_tourist_help_subgraph_emergency_flow():
+        """Test full execution: emergency query -> RAG candidate -> verification."""
+        initial_state = {
+            "messages": [("user", "Emergency! I lost my passport and wallet in Cairo, call the police")],
+            "user_id": "traveler_101"
+        }
+>       final_state = tourist_help_app.invoke(initial_state)
+
+tests\test_tourist_help.py:368: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': '\U0001f6a8 Call now:', 'current_intent': 'emergency', 'help_domain': 'emergency', 'intent': 'Tourist help parsed intent: emergency', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '6f4c8cb2-8318-ef07-bec5-a54b33b36942'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+_________________ test_tourist_help_subgraph_advisories_flow __________________
+
+    def test_tourist_help_subgraph_advisories_flow():
+        """Test full execution: visa query -> advisory RAG node -> verification."""
+        initial_state = {
+            "messages": [("user", "What are the Egypt e-Visa rules, costs, and passport requirements?")],
+            "user_id": "traveler_202"
+        }
+>       final_state = tourist_help_app.invoke(initial_state)
+
+tests\test_tourist_help.py:382: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "Most visitors apply for the Egypt tourist e-Visa online (single entry USD 30, multiple entry U..., 'current_intent': 'advisories', 'help_domain': 'advisories', 'intent': 'Tourist help parsed intent: advisories', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '78c60456-c51e-671f-18b9-51603a4c6a89'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+_______________ test_tourist_help_subgraph_recommendations_flow _______________
+
+    def test_tourist_help_subgraph_recommendations_flow():
+        """Test full execution: recommendations query -> recommendation node -> verification."""
+        initial_state = {
+            "messages": [("user", "Where can I eat authentic food and visit cool places in Cairo?")],
+            "user_id": "traveler_303"
+        }
+>       final_state = tourist_help_app.invoke(initial_state)
+
+tests\test_tourist_help.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I don't have detailed place recommendations for Cairo in my current knowledge base. For up-to-...nt': 'recommendations', 'help_domain': 'recommendations', 'intent': 'Tourist help parsed intent: recommendations', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '0acd1336-3c73-4b3c-829d-b43f55520a98'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+__________ test_tourist_help_graph_recommendations_with_coordinates ___________
+
+mock_reverse_geocode = <MagicMock name='reverse_geocode' id='2316806742784'>
+
+    @patch("src.agents.tourist_help.intent_resolver.reverse_geocode")
+    def test_tourist_help_graph_recommendations_with_coordinates(mock_reverse_geocode):
+        """Test recommendations with coordinate geocoding + verification."""
+        mock_reverse_geocode.return_value = LocationResponse(
+            city="Cairo",
+            neighborhood="Downtown",
+            country="Egypt",
+            formatted_address="Downtown Cairo, Egypt",
+            error=None
+        )
+    
+        initial_state = {
+            "messages": [("user", "Can you recommend good places to eat nearby?")],
+            "raw_coordinates": {"lat": 30.0444, "lng": 31.2357}
+        }
+>       result = tourist_help_app.invoke(initial_state)
+
+tests\test_tourist_help.py:418: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I don't have detailed place recommendations for Downtown, Cairo in my current knowledge base. ...e.", 'current_intent': 'recommendations', 'current_location': 'Downtown, Cairo', 'help_domain': 'recommendations', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '04f32fd2-0df3-f2e1-3124-263ff8dcbf4f'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+___________________ test_tourist_help_graph_fallback_branch ___________________
+
+    def test_tourist_help_graph_fallback_branch():
+        """Test ambiguous input routes to fallback node."""
+        initial_state = {
+            "messages": [("user", "Hello there")]
+        }
+>       result = tourist_help_app.invoke(initial_state)
+
+tests\test_tourist_help.py:443: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I'm here to help with your trip in Egypt! You can ask for emergency assistance, visa/travel ad...tions.", 'current_intent': 'fallback', 'help_domain': 'general', 'intent': 'Tourist help parsed intent: fallback', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id 'c94eb629-3c9b-5563-7b61-e451679c0928'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+_____________ test_supervisor_graph_resolves_location_and_routes ______________
+
+mock_reverse_geocode = <MagicMock name='reverse_geocode' id='2316806747632'>
+
+    @patch("src.agents.tourist_help.intent_resolver.reverse_geocode")
+    def test_supervisor_graph_resolves_location_and_routes(mock_reverse_geocode):
+        mock_reverse_geocode.return_value = LocationResponse(
+            city="Cairo",
+            neighborhood="Zamalek",
+            country="Egypt",
+            formatted_address="Zamalek, Cairo, Egypt",
+            error=None
+        )
+    
+        graph = create_supervisor_graph()
+        initial_state = {
+            "messages": [("user", "Where can I eat authentic Koshary near me right now?")],
+            "raw_coordinates": {"lat": 30.0609, "lng": 31.2197}
+        }
+    
+>       final_state = graph.invoke(initial_state)
+
+tests\test_tourist_help.py:469: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I don't have detailed place recommendations for Zamalek, Cairo in my current knowledge base. F...or check the official Egypt tourism website.", 'completed_steps': [], 'confidence': 0.88, 'context_loaded': False, ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '42678970-8b7c-b282-d3b5-8b29b9522141'
+E       During task with name 'tourist_help' and id 'c1d400fe-55c9-ef75-792f-147288ed93ad'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+__________________ test_api_supervisor_chat_with_coordinates __________________
+
+compiled_graph = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6B3F4AD0>
+input_state = {'current_intent': 'unclassified', 'messages': [('user', 'Where can I find a good restaurant nearby?')], 'raw_coordinates': {'lat': 29.9792, 'lng': 31.1342}, 'session_id': 'test_sess', ...}
+
+    def execute_graph_sync(compiled_graph: Any, input_state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Executes a LangGraph compiled graph synchronously.
+    
+        """
+        try:
+    
+>           result = compiled_graph.invoke(input_state)
+
+src\runner.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I don't have detailed place recommendations for Pyramids of Giza, Giza in my current knowledge... or check the official Egypt tourism website.", 'completed_steps': [], 'confidence': 0.88, 'context_loaded': True, ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '7c986080-9d07-b4a9-827e-90a9e2bac778'
+E       During task with name 'tourist_help' and id '17965b36-cb2b-df57-973d-540a3333aedc'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+
+During handling of the above exception, another exception occurred:
+
+mock_reverse_geocode = <MagicMock name='reverse_geocode' id='2316820769312'>
+
+    @patch("src.agents.tourist_help.intent_resolver.reverse_geocode")
+    def test_api_supervisor_chat_with_coordinates(mock_reverse_geocode):
+        from fastapi.testclient import TestClient
+        from src.main import app
+    
+        mock_reverse_geocode.return_value = LocationResponse(
+            city="Giza",
+            neighborhood="Pyramids of Giza",
+            country="Egypt",
+            formatted_address="Pyramids of Giza, Giza, Egypt",
+            error=None
+        )
+    
+        client = TestClient(app)
+>       response = client.post(
+            "/api/v1/supervisor/chat",
+            json={
+                "user_id": "test_user",
+                "session_id": "test_sess",
+                "message": "Where can I find a good restaurant nearby?",
+                "coordinates": {"lat": 29.9792, "lng": 31.1342}
+            }
+        )
+
+tests\test_tourist_help.py:490: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:1198: in post
+    return self.request(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:518: in request
+    return super().request(
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:791: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:988: in send
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:982: in send
+    response.read()
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:890: in read
+    self._content = b"".join(self.iter_bytes())
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:906: in iter_bytes
+    for raw_bytes in self.iter_raw():
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:961: in iter_raw
+    for raw_stream_bytes in self.stream:
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:138: in __iter__
+    yield from self._stream
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:384: in iter_body
+    exit_stack.close()
+C:\Users\Habib\anaconda3\Lib\contextlib.py:618: in close
+    self.__exit__(None, None, None)
+C:\Users\Habib\anaconda3\Lib\contextlib.py:610: in __exit__
+    raise exc_details[1]
+C:\Users\Habib\anaconda3\Lib\contextlib.py:595: in __exit__
+    if cb(*exc_details):
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:399: in close_app
+    raise exception
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:366: in run_app
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\applications.py:1224: in __call__
+    await super().__call__(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:186: in __call__
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:2929: in app
+    await route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1916: in handle
+    await self.original_router.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:3015: in handle
+    await included_router._handle_selected(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1945: in _handle_selected
+    await original_route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1373: in handle
+    await effective_context.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:175: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:161: in app
+    response = await f(request)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:762: in app
+    raw_response = await run_endpoint_function(
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:383: in run_endpoint_function
+    return await run_in_threadpool(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\concurrency.py:34: in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\to_thread.py:65: in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:2779: in run_sync_in_worker_thread
+    return await future
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:1124: in run
+    result = context.run(func, *args)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_api.py:244: in _run_sync_endpoint
+    return function(**arguments)
+src\api\supervisor.py:43: in supervisor_chat
+    final_state = execute_graph_sync(supervisor_app, initial_state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+compiled_graph = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6B3F4AD0>
+input_state = {'current_intent': 'unclassified', 'messages': [('user', 'Where can I find a good restaurant nearby?')], 'raw_coordinates': {'lat': 29.9792, 'lng': 31.1342}, 'session_id': 'test_sess', ...}
+
+    def execute_graph_sync(compiled_graph: Any, input_state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Executes a LangGraph compiled graph synchronously.
+    
+        """
+        try:
+    
+            result = compiled_graph.invoke(input_state)
+            return result
+        except Exception as e:
+    
+>           raise RuntimeError(f"Graph execution failed: {str(e)}")
+E           RuntimeError: Graph execution failed: cannot access local variable 'AIMessage' where it is not associated with a value
+
+src\runner.py:14: RuntimeError
+____________________ test_api_tourist_help_query_endpoint _____________________
+
+compiled_graph = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+input_state = {'current_intent': 'unclassified', 'current_location': None, 'messages': [('user', 'Where can I eat authentic food nearby?')], 'raw_coordinates': {'lat': 30.0444, 'lng': 31.2357}, ...}
+
+    def execute_graph_sync(compiled_graph: Any, input_state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Executes a LangGraph compiled graph synchronously.
+    
+        """
+        try:
+    
+>           result = compiled_graph.invoke(input_state)
+
+src\runner.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I don't have detailed place recommendations for Tahrir Square, Cairo in my current knowledge b...'current_intent': 'recommendations', 'current_location': 'Tahrir Square, Cairo', 'help_domain': 'recommendations', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id 'f2a27e27-2a2b-6b18-3428-ea9aa7c06120'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+
+During handling of the above exception, another exception occurred:
+
+mock_reverse_geocode = <MagicMock name='reverse_geocode' id='2316788613488'>
+
+    @patch("src.agents.tourist_help.intent_resolver.reverse_geocode")
+    def test_api_tourist_help_query_endpoint(mock_reverse_geocode):
+        from fastapi.testclient import TestClient
+        from src.main import app
+    
+        mock_reverse_geocode.return_value = LocationResponse(
+            city="Cairo",
+            neighborhood="Tahrir Square",
+            country="Egypt",
+            formatted_address="Tahrir Square, Cairo, Egypt",
+            error=None
+        )
+    
+        client = TestClient(app)
+>       response = client.post(
+            "/api/v1/tourist-help/query",
+            json={
+                "user_id": "test_traveler",
+                "message": "Where can I eat authentic food nearby?",
+                "location": {"lat": 30.0444, "lng": 31.2357}
+            }
+        )
+
+tests\test_tourist_help.py:520: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:1198: in post
+    return self.request(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:518: in request
+    return super().request(
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:791: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:988: in send
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:982: in send
+    response.read()
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:890: in read
+    self._content = b"".join(self.iter_bytes())
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:906: in iter_bytes
+    for raw_bytes in self.iter_raw():
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_models.py:961: in iter_raw
+    for raw_stream_bytes in self.stream:
+C:\Users\Habib\anaconda3\Lib\site-packages\httpx2\_client.py:138: in __iter__
+    yield from self._stream
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:384: in iter_body
+    exit_stack.close()
+C:\Users\Habib\anaconda3\Lib\contextlib.py:618: in close
+    self.__exit__(None, None, None)
+C:\Users\Habib\anaconda3\Lib\contextlib.py:610: in __exit__
+    raise exc_details[1]
+C:\Users\Habib\anaconda3\Lib\contextlib.py:595: in __exit__
+    if cb(*exc_details):
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:399: in close_app
+    raise exception
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\testclient.py:366: in run_app
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\applications.py:1224: in __call__
+    await super().__call__(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:186: in __call__
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\middleware\exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:2929: in app
+    await route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1916: in handle
+    await self.original_router.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:3015: in handle
+    await included_router._handle_selected(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1945: in _handle_selected
+    await original_route.handle(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:1373: in handle
+    await effective_context.app(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:175: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:161: in app
+    response = await f(request)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:762: in app
+    raw_response = await run_endpoint_function(
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\routing.py:383: in run_endpoint_function
+    return await run_in_threadpool(
+C:\Users\Habib\anaconda3\Lib\site-packages\starlette\concurrency.py:34: in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\to_thread.py:65: in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:2779: in run_sync_in_worker_thread
+    return await future
+C:\Users\Habib\anaconda3\Lib\site-packages\anyio\_backends\_asyncio.py:1124: in run
+    result = context.run(func, *args)
+C:\Users\Habib\anaconda3\Lib\site-packages\fastapi\telemetry\_api.py:244: in _run_sync_endpoint
+    return function(**arguments)
+src\api\tourist_help.py:48: in query_tourist_help
+    final_state = execute_graph_sync(tourist_help_app, initial_state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+compiled_graph = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+input_state = {'current_intent': 'unclassified', 'current_location': None, 'messages': [('user', 'Where can I eat authentic food nearby?')], 'raw_coordinates': {'lat': 30.0444, 'lng': 31.2357}, ...}
+
+    def execute_graph_sync(compiled_graph: Any, input_state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Executes a LangGraph compiled graph synchronously.
+    
+        """
+        try:
+    
+            result = compiled_graph.invoke(input_state)
+            return result
+        except Exception as e:
+    
+>           raise RuntimeError(f"Graph execution failed: {str(e)}")
+E           RuntimeError: Graph execution failed: cannot access local variable 'AIMessage' where it is not associated with a value
+
+src\runner.py:14: RuntimeError
+__________________ test_chunks_are_small_topic_sized_pieces ___________________
+
+    def test_chunks_are_small_topic_sized_pieces():
+        chunks = load_all_chunks()
+        md = [c for c in chunks if c.kind == "md"]
+>       assert len(md) > 50                                   # documents were split into many topics
+E       assert 0 > 50
+E        +  where 0 = len([])
+
+tests\test_tourist_rag.py:40: AssertionError
+___________ test_editorial_notes_and_blank_csv_rows_are_not_indexed ___________
+
+    def test_editorial_notes_and_blank_csv_rows_are_not_indexed():
+        chunks = load_all_chunks()
+        assert not any("Review note" in c.text for c in chunks)
+        assert not any("Source and Verification" in c.section for c in chunks)
+        emergency = [c for c in chunks if c.kind == "emergency_row"]
+>       assert len(emergency) == 14                           # trailing blank rows of the CSV are skipped
+E       assert 0 == 14
+E        +  where 0 = len([])
+
+tests\test_tourist_rag.py:50: AssertionError
+__________ test_visa_with_nationality_gives_that_nationalitys_answer __________
+
+    def test_visa_with_nationality_gives_that_nationalitys_answer():
+        res = ask("I'm French, do I need a visa?")
+        assert res.status == "answered"
+>       assert "France" in res.answer and "USD 30" in res.answer and "6 months" in res.answer
+E       assert ('France' in "France isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg)." and 'USD 30' in "France isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg).")
+E        +  where "France isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg)." = RAGResult(status='answered', answer="France isn't on the e-Visa eligibility list I have, so I can't confirm your entry...gov.eg).", context='Visa and entry rules depend on nationality.', sources=[], domain='advisories', pending_question='').answer
+E        +  and   "France isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg)." = RAGResult(status='answered', answer="France isn't on the e-Visa eligibility list I have, so I can't confirm your entry...gov.eg).", context='Visa and entry rules depend on nationality.', sources=[], domain='advisories', pending_question='').answer
+
+tests\test_tourist_rag.py:111: AssertionError
+__________________ test_visa_fee_question_gets_only_the_fee ___________________
+
+    def test_visa_fee_question_gets_only_the_fee():
+        res = ask("How much is the visa for Americans?")
+>       assert "USD 30" in res.answer and "USD 65" in res.answer
+E       assert ('USD 30' in "United States isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg).")
+E        +  where "United States isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg)." = RAGResult(status='answered', answer="United States isn't on the e-Visa eligibility list I have, so I can't confirm you...gov.eg).", context='Visa and entry rules depend on nationality.', sources=[], domain='advisories', pending_question='').answer
+
+tests\test_tourist_rag.py:117: AssertionError
+______________ test_visa_documents_question_gets_only_documents _______________
+
+    def test_visa_documents_question_gets_only_documents():
+        res = ask("I hold a German passport, what documents do I bring?")
+>       assert "printed" in res.answer and "hotel" in res.answer
+E       assert ('printed' in "Germany isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg).")
+E        +  where "Germany isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg)." = RAGResult(status='answered', answer="Germany isn't on the e-Visa eligibility list I have, so I can't confirm your entr...gov.eg).", context='Visa and entry rules depend on nationality.', sources=[], domain='advisories', pending_question='').answer
+
+tests\test_tourist_rag.py:125: AssertionError
+_____________ test_visa_on_arrival_is_never_promised_without_data _____________
+
+    def test_visa_on_arrival_is_never_promised_without_data():
+        res = ask("I am from Nigeria, can I get visa on arrival?")
+        assert "isn't on the e-Visa eligibility list" in res.answer
+        assert "embassy" in res.answer.lower()
+        res2 = ask("I hold a German passport, can I get visa on arrival?")
+>       assert "can't confirm visa-on-arrival" in res2.answer
+E       assert "can't confirm visa-on-arrival" in "Germany isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg)."
+E        +  where "Germany isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. Please check with your nearest Egyptian embassy or consulate before travelling (official e-Visa portal: https://www.visa2egypt.gov.eg)." = RAGResult(status='answered', answer="Germany isn't on the e-Visa eligibility list I have, so I can't confirm your entr...gov.eg).", context='Visa and entry rules depend on nationality.', sources=[], domain='advisories', pending_question='').answer
+
+tests\test_tourist_rag.py:134: AssertionError
+______________ test_specific_visa_topic_bypasses_nationality_row ______________
+
+    def test_specific_visa_topic_bypasses_nationality_row():
+        res = ask("How long can I stay with a transit visa?")
+>       assert "96 hours" in res.answer
+E       assert '96 hours' in "I don't have reliable information on that in my Egypt travel knowledge base. You can call the Egyptian tourism hotline on 19654, or ask me about visas, getting around, safety or emergencies in Egypt."
+E        +  where "I don't have reliable information on that in my Egypt travel knowledge base. You can call the Egyptian tourism hotline on 19654, or ask me about visas, getting around, safety or emergencies in Egypt." = RAGResult(status='no_answer', answer="I don't have reliable information on that in my Egypt travel knowledge base. You...as, getting around, safety or emergencies in Egypt.", context='', sources=[], domain='advisories', pending_question='').answer
+
+tests\test_tourist_rag.py:150: AssertionError
+_ test_answer_covers_the_question_and_nothing_else[Is it safe to travel to North Sinai?-must0-must_not0] _
+
+q = 'Is it safe to travel to North Sinai?', must = ['North Sinai']
+must_not = ['Libya', 'Hala', 'Western Desert']
+
+    @pytest.mark.parametrize("q,must,must_not", [
+        ("Is it safe to travel to North Sinai?", ["North Sinai"], ["Libya", "Hala", "Western Desert"]),
+        ("Can I fly drones?", ["drones"], ["balloon", "alcohol", "Terrorism"]),
+        ("Is alcohol allowed?", ["alcohol"], ["drone", "Sinai", "dress"]),
+        ("Do I need a permit for the White Desert?", ["permit"], ["alcohol", "drone"]),
+        ("Is there Uber in Cairo?", ["Ride-hailing"], ["Sinai", "visa"]),
+    ])
+    def test_answer_covers_the_question_and_nothing_else(q, must, must_not):
+        res = ask(q)
+>       assert res.status == "answered"
+E       AssertionError: assert 'no_answer' == 'answered'
+E         - answered
+E         + no_answer
+
+tests\test_tourist_rag.py:165: AssertionError
+_ test_answer_covers_the_question_and_nothing_else[Can I fly drones?-must1-must_not1] _
+
+q = 'Can I fly drones?', must = ['drones']
+must_not = ['balloon', 'alcohol', 'Terrorism']
+
+    @pytest.mark.parametrize("q,must,must_not", [
+        ("Is it safe to travel to North Sinai?", ["North Sinai"], ["Libya", "Hala", "Western Desert"]),
+        ("Can I fly drones?", ["drones"], ["balloon", "alcohol", "Terrorism"]),
+        ("Is alcohol allowed?", ["alcohol"], ["drone", "Sinai", "dress"]),
+        ("Do I need a permit for the White Desert?", ["permit"], ["alcohol", "drone"]),
+        ("Is there Uber in Cairo?", ["Ride-hailing"], ["Sinai", "visa"]),
+    ])
+    def test_answer_covers_the_question_and_nothing_else(q, must, must_not):
+        res = ask(q)
+>       assert res.status == "answered"
+E       AssertionError: assert 'no_answer' == 'answered'
+E         - answered
+E         + no_answer
+
+tests\test_tourist_rag.py:165: AssertionError
+_ test_answer_covers_the_question_and_nothing_else[Is alcohol allowed?-must2-must_not2] _
+
+q = 'Is alcohol allowed?', must = ['alcohol']
+must_not = ['drone', 'Sinai', 'dress']
+
+    @pytest.mark.parametrize("q,must,must_not", [
+        ("Is it safe to travel to North Sinai?", ["North Sinai"], ["Libya", "Hala", "Western Desert"]),
+        ("Can I fly drones?", ["drones"], ["balloon", "alcohol", "Terrorism"]),
+        ("Is alcohol allowed?", ["alcohol"], ["drone", "Sinai", "dress"]),
+        ("Do I need a permit for the White Desert?", ["permit"], ["alcohol", "drone"]),
+        ("Is there Uber in Cairo?", ["Ride-hailing"], ["Sinai", "visa"]),
+    ])
+    def test_answer_covers_the_question_and_nothing_else(q, must, must_not):
+        res = ask(q)
+>       assert res.status == "answered"
+E       AssertionError: assert 'no_answer' == 'answered'
+E         - answered
+E         + no_answer
+
+tests\test_tourist_rag.py:165: AssertionError
+_ test_answer_covers_the_question_and_nothing_else[Do I need a permit for the White Desert?-must3-must_not3] _
+
+q = 'Do I need a permit for the White Desert?', must = ['permit']
+must_not = ['alcohol', 'drone']
+
+    @pytest.mark.parametrize("q,must,must_not", [
+        ("Is it safe to travel to North Sinai?", ["North Sinai"], ["Libya", "Hala", "Western Desert"]),
+        ("Can I fly drones?", ["drones"], ["balloon", "alcohol", "Terrorism"]),
+        ("Is alcohol allowed?", ["alcohol"], ["drone", "Sinai", "dress"]),
+        ("Do I need a permit for the White Desert?", ["permit"], ["alcohol", "drone"]),
+        ("Is there Uber in Cairo?", ["Ride-hailing"], ["Sinai", "visa"]),
+    ])
+    def test_answer_covers_the_question_and_nothing_else(q, must, must_not):
+        res = ask(q)
+>       assert res.status == "answered"
+E       AssertionError: assert 'no_answer' == 'answered'
+E         - answered
+E         + no_answer
+
+tests\test_tourist_rag.py:165: AssertionError
+_ test_answer_covers_the_question_and_nothing_else[Is there Uber in Cairo?-must4-must_not4] _
+
+q = 'Is there Uber in Cairo?', must = ['Ride-hailing']
+must_not = ['Sinai', 'visa']
+
+    @pytest.mark.parametrize("q,must,must_not", [
+        ("Is it safe to travel to North Sinai?", ["North Sinai"], ["Libya", "Hala", "Western Desert"]),
+        ("Can I fly drones?", ["drones"], ["balloon", "alcohol", "Terrorism"]),
+        ("Is alcohol allowed?", ["alcohol"], ["drone", "Sinai", "dress"]),
+        ("Do I need a permit for the White Desert?", ["permit"], ["alcohol", "drone"]),
+        ("Is there Uber in Cairo?", ["Ride-hailing"], ["Sinai", "visa"]),
+    ])
+    def test_answer_covers_the_question_and_nothing_else(q, must, must_not):
+        res = ask(q)
+>       assert res.status == "answered"
+E       AssertionError: assert 'no_answer' == 'answered'
+E         - answered
+E         + no_answer
+
+tests\test_tourist_rag.py:165: AssertionError
+______ test_context_handed_to_the_verifier_is_only_the_retrieved_chunks _______
+
+kb = <src.rag.tourist_rag.kb.KnowledgeBase object at 0x0000021B6D4765A0>
+
+    def test_context_handed_to_the_verifier_is_only_the_retrieved_chunks(kb):
+        res = ask("Is alcohol allowed?")
+        total_corpus = sum(len(c.text) for c in kb.chunks)
+>       assert 0 < len(res.context) < total_corpus * 0.05
+E       assert 0 < 0
+E        +  where 0 = len('')
+E        +    where '' = RAGResult(status='no_answer', answer="I don't have reliable information on that in my Egypt travel knowledge base. You...as, getting around, safety or emergencies in Egypt.", context='', sources=[], domain='advisories', pending_question='').context
+
+tests\test_tourist_rag.py:177: AssertionError
+________ test_list_questions_return_the_complete_list_and_nothing_else ________
+
+    def test_list_questions_return_the_complete_list_and_nothing_else():
+        res = ask("Which airports are international?")
+        for airport in ("Cairo", "Luxor", "Suhag"):
+>           assert airport in res.answer
+E           assert 'Cairo' in "I don't have reliable information on that in my Egypt travel knowledge base. You can call the Egyptian tourism hotline on 19654, or ask me about visas, getting around, safety or emergencies in Egypt."
+E            +  where "I don't have reliable information on that in my Egypt travel knowledge base. You can call the Egyptian tourism hotline on 19654, or ask me about visas, getting around, safety or emergencies in Egypt." = RAGResult(status='no_answer', answer="I don't have reliable information on that in my Egypt travel knowledge base. You...as, getting around, safety or emergencies in Egypt.", context='', sources=[], domain='advisories', pending_question='').answer
+
+tests\test_tourist_rag.py:183: AssertionError
+_________________ test_emergency_numbers_match_the_situation __________________
+
+    def test_emergency_numbers_match_the_situation():
+        robbed = answer_emergency_query("I was robbed near Khan el-Khalili", "Cairo, Egypt")
+>       assert "126" in robbed.answer and "122" in robbed.answer and "123" not in robbed.answer
+E       AssertionError: assert ('126' in '\U0001f6a8 Call now (near Cairo, Egypt):')
+E        +  where '\U0001f6a8 Call now (near Cairo, Egypt):' = RAGResult(status='answered', answer='\U0001f6a8 Call now (near Cairo, Egypt):', context='', sources=[], domain='emergency', pending_question='').answer
+
+tests\test_tourist_rag.py:197: AssertionError
+________________ test_generic_help_gives_the_four_core_numbers ________________
+
+    def test_generic_help_gives_the_four_core_numbers():
+        res = answer_emergency_query("help")
+        for number in ("126", "122", "123", "180"):
+>           assert number in res.answer
+E           AssertionError: assert '126' in '\U0001f6a8 Call now:'
+E            +  where '\U0001f6a8 Call now:' = RAGResult(status='answered', answer='\U0001f6a8 Call now:', context='', sources=[], domain='emergency', pending_question='').answer
+
+tests\test_tourist_rag.py:209: AssertionError
+________ test_llm_only_sees_retrieved_chunks_and_a_brevity_instruction ________
+
+kb = <src.rag.tourist_rag.kb.KnowledgeBase object at 0x0000021B6D4765A0>
+
+    def test_llm_only_sees_retrieved_chunks_and_a_brevity_instruction(kb):
+        llm = FakeLLM()
+        res = answer_tourist_query("Is alcohol allowed?", kb=kb, llm=llm)
+>       prompt = llm.prompts[0]
+E       IndexError: list index out of range
+
+tests\test_tourist_rag.py:241: IndexError
+__________________ test_llm_failure_falls_back_to_extractive __________________
+
+kb = <src.rag.tourist_rag.kb.KnowledgeBase object at 0x0000021B6D4765A0>
+
+    def test_llm_failure_falls_back_to_extractive(kb):
+        res = answer_tourist_query("Is alcohol allowed?", kb=kb, llm=FakeLLM(fail=True))
+>       assert res.status == "answered" and "alcohol" in res.answer.lower()
+E       AssertionError: assert ('no_answer' == 'answered'
+E         - answered
+E         + no_answer)
+
+tests\test_tourist_rag.py:251: AssertionError
+____ test_graph_refuses_foreign_visa_question_without_calling_the_verifier ____
+
+app = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+
+    def test_graph_refuses_foreign_visa_question_without_calling_the_verifier(app):
+        out = app.invoke({"messages": [("user", "How do I get a visa for France?")], "user_query": "How do I get a visa for France?"})
+        assert out["out_of_scope"] is True
+        assert out["rag_status"] == "out_of_scope"
+>       assert out["verification_result"]["skipped"] == "out_of_scope"
+E       KeyError: 'verification_result'
+
+tests\test_tourist_rag.py:272: KeyError
+_______ test_graph_answers_visa_question_with_sources_and_verification ________
+
+app = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+
+    def test_graph_answers_visa_question_with_sources_and_verification(app):
+>       out = app.invoke({"messages": [("user", "I'm Italian, how much is the visa?")]})
+
+tests\test_tourist_rag.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "Italy isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements...., 'current_intent': 'advisories', 'help_domain': 'advisories', 'intent': 'Tourist help parsed intent: advisories', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '90fa313c-1e18-f5d2-aacc-e2f158255fe3'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+__________ test_nodes_use_the_latest_message_not_a_stale_user_query ___________
+
+    def test_nodes_use_the_latest_message_not_a_stale_user_query():
+        from src.agents.tourist_help.advisories import advisories_rag_node
+        out = advisories_rag_node({
+            "messages": [HumanMessage(content="Is it safe in Sinai?"), AIMessage(content="..."),
+                         HumanMessage(content="Is alcohol allowed?")],
+            "user_query": "Is it safe in Sinai?",              # stale value from the previous turn
+        })
+>       assert "alcohol" in out["response"].lower() and "Sinai" not in out["response"].split("Source")[0]
+E       assert ('alcohol' in "i don't have reliable information on that in my egypt travel knowledge base. you can call the egyptian tourism hotline on 19654, or ask me about visas, getting around, safety or emergencies in egypt.")
+E        +  where "i don't have reliable information on that in my egypt travel knowledge base. you can call the egyptian tourism hotline on 19654, or ask me about visas, getting around, safety or emergencies in egypt." = <built-in method lower of str object at 0x0000021B6B4C5E30>()
+E        +    where <built-in method lower of str object at 0x0000021B6B4C5E30> = "I don't have reliable information on that in my Egypt travel knowledge base. You can call the Egyptian tourism hotline on 19654, or ask me about visas, getting around, safety or emergencies in Egypt.".lower
+
+tests\test_tourist_rag.py:291: AssertionError
+_ test_graph_fallback_tries_the_knowledge_base_before_giving_up[Is it safe to travel to North Sinai?-North Sinai] _
+
+app = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+q = 'Is it safe to travel to North Sinai?', expected = 'North Sinai'
+
+    @pytest.mark.parametrize("q,expected", [
+        ("Is it safe to travel to North Sinai?", "North Sinai"),     # intent parser has no 'safe' keyword
+        ("Is alcohol allowed?", "alcohol"),
+        ("Can I fly drones?", "drones"),
+    ])
+    def test_graph_fallback_tries_the_knowledge_base_before_giving_up(app, q, expected):
+>       out = app.invoke({"messages": [("user", q)]})
+
+tests\test_tourist_rag.py:300: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I don't have reliable information on that in my Egypt travel knowledge base. You can call the ..., 'current_intent': 'advisories', 'help_domain': 'advisories', 'intent': 'Tourist help parsed intent: advisories', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '48c416e2-f9e5-ee4e-069e-e90aee3a32cc'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+_ test_graph_fallback_tries_the_knowledge_base_before_giving_up[Is alcohol allowed?-alcohol] _
+
+app = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+q = 'Is alcohol allowed?', expected = 'alcohol'
+
+    @pytest.mark.parametrize("q,expected", [
+        ("Is it safe to travel to North Sinai?", "North Sinai"),     # intent parser has no 'safe' keyword
+        ("Is alcohol allowed?", "alcohol"),
+        ("Can I fly drones?", "drones"),
+    ])
+    def test_graph_fallback_tries_the_knowledge_base_before_giving_up(app, q, expected):
+>       out = app.invoke({"messages": [("user", q)]})
+
+tests\test_tourist_rag.py:300: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I'm here to help with your trip in Egypt! You can ask for emergency assistance, visa/travel ad...tions.", 'current_intent': 'fallback', 'help_domain': 'general', 'intent': 'Tourist help parsed intent: fallback', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id 'e570f47a-f7c8-64d8-ac4b-c573cb831d75'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+_ test_graph_fallback_tries_the_knowledge_base_before_giving_up[Can I fly drones?-drones] _
+
+app = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+q = 'Can I fly drones?', expected = 'drones'
+
+    @pytest.mark.parametrize("q,expected", [
+        ("Is it safe to travel to North Sinai?", "North Sinai"),     # intent parser has no 'safe' keyword
+        ("Is alcohol allowed?", "alcohol"),
+        ("Can I fly drones?", "drones"),
+    ])
+    def test_graph_fallback_tries_the_knowledge_base_before_giving_up(app, q, expected):
+>       out = app.invoke({"messages": [("user", q)]})
+
+tests\test_tourist_rag.py:300: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I'm here to help with your trip in Egypt! You can ask for emergency assistance, visa/travel ad...tions.", 'current_intent': 'fallback', 'help_domain': 'general', 'intent': 'Tourist help parsed intent: fallback', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id 'b7c7075e-827d-de1c-9326-fb5d754b1ce3'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+____________ test_graph_fallback_still_greets_when_nothing_matches ____________
+
+app = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+
+    def test_graph_fallback_still_greets_when_nothing_matches(app):
+>       out = app.invoke({"messages": [("user", "Hello there")]})
+
+tests\test_tourist_rag.py:306: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': "I'm here to help with your trip in Egypt! You can ask for emergency assistance, visa/travel ad...tions.", 'current_intent': 'fallback', 'help_domain': 'general', 'intent': 'Tourist help parsed intent: fallback', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '064c1c14-1f6a-cc85-c380-a404705bc024'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+_____________ test_graph_emergency_flow_is_verified_and_specific ______________
+
+app = <langgraph.graph.state.CompiledStateGraph object at 0x0000021B6AFF21E0>
+
+    def test_graph_emergency_flow_is_verified_and_specific(app):
+>       out = app.invoke({"messages": [("user", "I was robbed, call the police")]})
+
+tests\test_tourist_rag.py:317: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:3913: in invoke
+    for chunk in self.stream(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\main.py:2967: in stream
+    for _ in runner.tick(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_runner.py:207: in tick
+    run_with_retry(
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\pregel\_retry.py:617: in run_with_retry
+    return task.proc.invoke(task.input, config)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:707: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+C:\Users\Habib\anaconda3\Lib\site-packages\langgraph\_internal\_runnable.py:447: in invoke
+    ret = self.func(*args, **kwargs)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': '\U0001f6a8 Call now:', 'current_intent': 'emergency', 'help_domain': 'emergency', 'intent': 'Tourist help parsed intent: emergency', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+E       During task with name 'verification' and id '81cf262a-ab1e-63be-942b-7ad0d62184ce'
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+______________ test_answered_status_preserves_grounded_response _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021B6B5CF800>
+
+    def test_answered_status_preserves_grounded_response(monkeypatch):
+        monkeypatch.setattr(
+            "src.agents.tourist_help.verification.get_verification_llm",
+            lambda: None,
+        )
+>       result = help_verification_node({
+            "rag_status": "answered",
+            "user_query": "Need Tourist Police in Luxor",
+            "retrieved_context": "Tourist Police nationwide: 126.",
+            "candidate_response": "Call the Egyptian Tourist Police directly at 126.",
+            "help_domain": "emergency",
+            "messages": [("user", "Need Tourist Police in Luxor")],
+        })
+
+tests\test_tourist_verification.py:45: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+state = {'candidate_response': 'Call the Egyptian Tourist Police directly at 126.', 'help_domain': 'emergency', 'messages': [('user', 'Need Tourist Police in Luxor')], 'rag_status': 'answered', ...}
+
+    def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        LangGraph Node for Help Response Verification.
+        Validates RAG outputs from EmergencyDB and TouristRAG before presentation.
+        """
+        # 0. Skip verification for out-of-scope responses: they are safe by construction
+        #    and the refusal message is already set by the RAG node.
+        if state.get("out_of_scope"):
+            safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
+            from langchain_core.messages import AIMessage
+            return {
+                "messages": [AIMessage(content=safe)],
+                "response": safe,
+                "verified_response": safe,
+                "is_verified": True,
+                "rag_status": state.get("rag_status", "out_of_scope"),
+                "verification_result": {"skipped": "out_of_scope"},
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 1. Extract User Query
+        user_query = state.get("user_query")
+        if not user_query:
+            messages = state.get("messages", [])
+            if messages:
+                last_human = next(
+                    (m for m in reversed(messages) if getattr(m, "type", None) == "human" or (isinstance(m, tuple) and m[0] == "user")),
+                    messages[-1]
+                )
+                user_query = getattr(last_human, "content", None) or (last_human[1] if isinstance(last_human, tuple) else str(last_human))
+            else:
+                user_query = "Help request"
+    
+        # 2. Extract Retrieved Context
+        raw_context = state.get("retrieved_context") or state.get("context") or state.get("rag_docs") or ""
+        retrieved_context = _normalize_context(raw_context)
+    
+        # 3. Extract Candidate Response
+        candidate_response = (
+            state.get("candidate_response")
+            or state.get("draft_response")
+            or state.get("response")
+        )
+        if not candidate_response:
+            messages = state.get("messages", [])
+            if messages:
+                last_msg = messages[-1]
+                candidate_response = getattr(last_msg, "content", None) or (last_msg[1] if isinstance(last_msg, tuple) else str(last_msg))
+            else:
+                candidate_response = DEFAULT_GENERAL_FALLBACK
+    
+        # 4. Resolve Domain
+        domain: HelpDomain = state.get("help_domain") or state.get("intent_category") or "general"
+        if domain not in ("emergency", "advisories", "visa", "transit", "general"):
+            domain = "general"
+    
+        rag_status = state.get("rag_status", "unknown")
+        if rag_status in ("unknown", "error"):
+            if domain == "emergency":
+                safe_response = DEFAULT_EMERGENCY_FALLBACK
+            elif domain in ("visa", "advisories"):
+                safe_response = DEFAULT_ADVISORY_FALLBACK
+            else:
+                safe_response = DEFAULT_GENERAL_FALLBACK
+            result = VerificationResult(
+                is_grounded=False,
+                has_hallucination=False,
+                critical_entities_valid=False,
+                confidence_score=0.0,
+                reasoning="",
+                safe_response=safe_response,
+            )
+            return {
+                "messages": [("assistant", safe_response)],
+                "response": safe_response,
+                "verified_response": safe_response,
+                "is_verified": False,
+                "rag_status": rag_status,
+                "verification_result": result.model_dump(),
+                "retrieval_sources": state.get("retrieval_sources", []),
+                "errors": list(state.get("errors", [])),
+                "next_agent": "completed",
+            }
+    
+        # 5. Build input payload & execute verification
+        input_payload = RAGInputContext(
+            user_query=str(user_query),
+            retrieved_context=retrieved_context,
+            candidate_response=str(candidate_response),
+            domain=domain
+        )
+        result = verify_rag_response(input_payload)
+    
+>       verified_ai_message = AIMessage(content=result.safe_response)
+E       UnboundLocalError: cannot access local variable 'AIMessage' where it is not associated with a value
+
+src\agents\tourist_help\verification.py:361: UnboundLocalError
+=========================== short test summary info ===========================
+FAILED tests/test_feedback.py::test_profile_store_vector_insight_search - Ass...
+FAILED tests/test_feedback.py::test_api_feedback_trip_adjustment - src.servic...
+FAILED tests/test_feedback.py::test_api_feedback_preference_learning - src.se...
+FAILED tests/test_planner.py::test_poor_plan_preserves_best_effort_status_and_warning
+FAILED tests/test_supervisor.py::test_supervisor_classification_benchmark[I want to visit Luxor and Aswan next month-planner-True]
+FAILED tests/test_supervisor.py::test_supervisor_router_records_low_confidence_adjustment
+FAILED tests/test_supervisor.py::test_context_hydration_known_user - KeyError...
+FAILED tests/test_supervisor.py::test_supervisor_graph_unknown_user_enters_profiling
+FAILED tests/test_tourist_help.py::test_help_verification_node_pass_through
+FAILED tests/test_tourist_help.py::test_help_verification_node_replaces_hallucinated_emergency
+FAILED tests/test_tourist_help.py::test_tourist_help_subgraph_emergency_flow
+FAILED tests/test_tourist_help.py::test_tourist_help_subgraph_advisories_flow
+FAILED tests/test_tourist_help.py::test_tourist_help_subgraph_recommendations_flow
+FAILED tests/test_tourist_help.py::test_tourist_help_graph_recommendations_with_coordinates
+FAILED tests/test_tourist_help.py::test_tourist_help_graph_fallback_branch - ...
+FAILED tests/test_tourist_help.py::test_supervisor_graph_resolves_location_and_routes
+FAILED tests/test_tourist_help.py::test_api_supervisor_chat_with_coordinates
+FAILED tests/test_tourist_help.py::test_api_tourist_help_query_endpoint - Run...
+FAILED tests/test_tourist_rag.py::test_chunks_are_small_topic_sized_pieces - ...
+FAILED tests/test_tourist_rag.py::test_editorial_notes_and_blank_csv_rows_are_not_indexed
+FAILED tests/test_tourist_rag.py::test_visa_with_nationality_gives_that_nationalitys_answer
+FAILED tests/test_tourist_rag.py::test_visa_fee_question_gets_only_the_fee - ...
+FAILED tests/test_tourist_rag.py::test_visa_documents_question_gets_only_documents
+FAILED tests/test_tourist_rag.py::test_visa_on_arrival_is_never_promised_without_data
+FAILED tests/test_tourist_rag.py::test_specific_visa_topic_bypasses_nationality_row
+FAILED tests/test_tourist_rag.py::test_answer_covers_the_question_and_nothing_else[Is it safe to travel to North Sinai?-must0-must_not0]
+FAILED tests/test_tourist_rag.py::test_answer_covers_the_question_and_nothing_else[Can I fly drones?-must1-must_not1]
+FAILED tests/test_tourist_rag.py::test_answer_covers_the_question_and_nothing_else[Is alcohol allowed?-must2-must_not2]
+FAILED tests/test_tourist_rag.py::test_answer_covers_the_question_and_nothing_else[Do I need a permit for the White Desert?-must3-must_not3]
+FAILED tests/test_tourist_rag.py::test_answer_covers_the_question_and_nothing_else[Is there Uber in Cairo?-must4-must_not4]
+FAILED tests/test_tourist_rag.py::test_context_handed_to_the_verifier_is_only_the_retrieved_chunks
+FAILED tests/test_tourist_rag.py::test_list_questions_return_the_complete_list_and_nothing_else
+FAILED tests/test_tourist_rag.py::test_emergency_numbers_match_the_situation
+FAILED tests/test_tourist_rag.py::test_generic_help_gives_the_four_core_numbers
+FAILED tests/test_tourist_rag.py::test_llm_only_sees_retrieved_chunks_and_a_brevity_instruction
+FAILED tests/test_tourist_rag.py::test_llm_failure_falls_back_to_extractive
+FAILED tests/test_tourist_rag.py::test_graph_refuses_foreign_visa_question_without_calling_the_verifier
+FAILED tests/test_tourist_rag.py::test_graph_answers_visa_question_with_sources_and_verification
+FAILED tests/test_tourist_rag.py::test_nodes_use_the_latest_message_not_a_stale_user_query
+FAILED tests/test_tourist_rag.py::test_graph_fallback_tries_the_knowledge_base_before_giving_up[Is it safe to travel to North Sinai?-North Sinai]
+FAILED tests/test_tourist_rag.py::test_graph_fallback_tries_the_knowledge_base_before_giving_up[Is alcohol allowed?-alcohol]
+FAILED tests/test_tourist_rag.py::test_graph_fallback_tries_the_knowledge_base_before_giving_up[Can I fly drones?-drones]
+FAILED tests/test_tourist_rag.py::test_graph_fallback_still_greets_when_nothing_matches
+FAILED tests/test_tourist_rag.py::test_graph_emergency_flow_is_verified_and_specific
+FAILED tests/test_tourist_verification.py::test_answered_status_preserves_grounded_response
+45 failed, 272 passed, 4 xfailed in 19.32s

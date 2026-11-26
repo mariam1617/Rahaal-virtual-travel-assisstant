@@ -23,6 +23,7 @@ from src.agents.supervisor.graph import create_supervisor_graph
 from src.agents.tourist_help.graph import tourist_help_app
 from src.state.schema import TripRequirements
 from src.services.auth import AuthService
+from src.runner import resume_target
 
 logger = logging.getLogger("ra7al.ui")
 
@@ -657,48 +658,70 @@ def render_approval_panel():
             "plan_id": expected_plan_id,
             "plan_version": expected_plan_version,
         }
-        resumed = planner_app.invoke(
+        resume_graph, resume_config = resume_target(
+            pending,
+            get_supervisor(),
+            planner_app,
+        )
+        resumed = resume_graph.invoke(
             Command(resume=resume_value),
             config=resume_config,
         )
 
-        resumed_plan = resumed.get("current_plan")
-        resumed_plan_id = (
-            getattr(resumed_plan, "plan_id", None)
-            if resumed_plan is not None and not isinstance(resumed_plan, dict)
-            else (resumed_plan or {}).get("plan_id") if isinstance(resumed_plan, dict) else None
-        ) or expected_plan_id
-
-        if approve_clicked and expected_plan_id and resumed_plan_id != expected_plan_id:
-            response = (
-                "Stale approval detected: the itinerary changed before confirmation. "
-                "Please review the updated plan."
+        resumed_interrupt = get_interrupt_payload(resumed)
+        if resumed_interrupt:
+            interrupt_plan = (
+                resumed_interrupt.get("plan")
+                if isinstance(resumed_interrupt, dict)
+                else None
             )
+            pending_plan = interrupt_plan or resumed.get("current_plan") or plan_obj
+            st.session_state.pending_approval = {
+                "plan": pending_plan,
+                "thread_id": pending["thread_id"],
+                "interrupt_payload": resumed_interrupt,
+                "use_supervisor": pending.get("use_supervisor", False),
+            }
+            response = resumed.get("response") or format_itinerary(pending_plan)
             route_used = "planner"
-        elif approve_clicked:
-            approved_plan = resumed_plan or plan_obj
-            exec_thread_id = f"execution-{st.session_state.get('session_id', 'streamlit-default')}"
-            exec_result = execution_app.invoke(
-                {
-                    "approval_status": "approved",
-                    "current_plan": approved_plan,
-                    "user_id": (st.session_state.get("auth_user") or {}).get("user_id"),
-                },
-                config={"configurable": {"thread_id": exec_thread_id}},
-            )
-            response = (
-                exec_result.get("response")
-                or "Itinerary approved and booking/calendar execution completed."
-            )
-            route_used = "execution"
         else:
-            response = (
-                "Itinerary rejected. No bookings or charges were made. "
-                "Tell me what you'd like to adjust and I can update or replan it."
-            )
-            route_used = "feedback"
+            resumed_plan = resumed.get("current_plan")
+            resumed_plan_id = (
+                getattr(resumed_plan, "plan_id", None)
+                if resumed_plan is not None and not isinstance(resumed_plan, dict)
+                else (resumed_plan or {}).get("plan_id") if isinstance(resumed_plan, dict) else None
+            ) or expected_plan_id
 
-        st.session_state.pending_approval = None
+            if approve_clicked and expected_plan_id and resumed_plan_id != expected_plan_id:
+                response = (
+                    "Stale approval detected: the itinerary changed before confirmation. "
+                    "Please review the updated plan."
+                )
+                route_used = "planner"
+            elif approve_clicked:
+                approved_plan = resumed_plan or plan_obj
+                exec_thread_id = f"execution-{st.session_state.get('session_id', 'streamlit-default')}"
+                exec_result = execution_app.invoke(
+                    {
+                        "approval_status": "approved",
+                        "current_plan": approved_plan,
+                        "user_id": (st.session_state.get("auth_user") or {}).get("user_id"),
+                    },
+                    config={"configurable": {"thread_id": exec_thread_id}},
+                )
+                response = (
+                    exec_result.get("response")
+                    or "Itinerary approved and booking/calendar execution completed."
+                )
+                route_used = "execution"
+            else:
+                response = (
+                    "Itinerary rejected. No bookings or charges were made. "
+                    "Tell me what you'd like to adjust and I can update or replan it."
+                )
+                route_used = "feedback"
+
+            st.session_state.pending_approval = None
         st.session_state.messages.append({
             "role": "assistant",
             "content": response,
