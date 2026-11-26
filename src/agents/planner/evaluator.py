@@ -34,7 +34,7 @@ def plan_evaluation_node(state: Dict[str, Any]) -> Dict[str, Any]:
         else "We generated a best-effort itinerary, but it needs review before execution."
     )
     updated_plan = (
-        plan.model_copy(update={"status": "approved" if is_executable else "review"})
+        plan.model_copy(update={"status": "validated" if is_executable else "review"})
         if isinstance(plan, GeneratedPlan)
         else plan
     )

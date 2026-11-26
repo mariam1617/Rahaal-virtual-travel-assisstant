@@ -326,13 +326,14 @@ def test_planner_graph_valid_plan_ends_after_validation():
     )
 
     assert result["is_constraint_valid"] is True
-    assert result["current_plan"].status == "approved"
+    assert result["current_plan"].status == "validated"
     assert result["is_advanced_valid"] is True
     assert result["evaluation"]["grade"] == "Good"
     assert result["__interrupt__"]
 
     resumed = planner_app.invoke(Command(resume={"approved": True}), config=config)
     assert resumed["approval_status"] == "approved"
+    assert resumed["current_plan"].status == "approved"
     assert resumed["next_agent"] == "execution_pending"
 
 
@@ -388,7 +389,9 @@ def test_planner_api_returns_plan_diagnostics():
         PlannerRequest(destination="Cairo", duration_days=2, total_budget=500.0)
     )
 
-    assert response.plan["status"] == "approved"
+    assert response.plan["status"] == "validated"
+    assert response.approval_required is True
+    assert response.approval_status == "pending"
     assert response.is_constraint_valid is True
     assert response.is_advanced_valid is True
     assert response.evaluation["grade"] == "Good"
