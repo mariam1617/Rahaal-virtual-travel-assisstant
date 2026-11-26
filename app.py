@@ -14,8 +14,6 @@ import re
 import uuid
 
 import streamlit as st
-from langgraph.types import Command
-
 from src.agents.execution.graph import execution_app
 from src.agents.feedback.graph import feedback_app
 from src.agents.planner.graph import planner_app
@@ -23,7 +21,7 @@ from src.agents.supervisor.graph import create_supervisor_graph
 from src.agents.tourist_help.graph import tourist_help_app
 from src.state.schema import TripRequirements
 from src.services.auth import AuthService
-from src.runner import resume_target
+from src.runner import owner_key_for, resume_target, resume_turn, run_turn
 
 logger = logging.getLogger("ra7al.ui")
 
@@ -303,13 +301,15 @@ def dispatch_specialist(route, text, state):
             duration_days=max(1, min(duration, 14)),
             total_budget=budget,
         )
-        result = planner_app.invoke(
-            {
+        result = run_turn(
+            planner_app,
+            text,
+            owner_key=owner_key_for(state.get("user_id"), session_id),
+            config=graph_config,
+            extra={
                 "trip_requirements": requirements,
                 "user_preferences": state.get("user_preferences"),
-                "messages": [("user", text)],
             },
-            config=graph_config,
         )
         interrupt_payload = get_interrupt_payload(result)
         if interrupt_payload:
@@ -328,33 +328,39 @@ def dispatch_specialist(route, text, state):
         return {"text": f"{itinerary_text}\n\n{response}".strip(), "approval_required": False}
 
     if route == "tourist_help":
-        result = tourist_help_app.invoke(
-            {
-                "messages": [("user", text)],
+        result = run_turn(
+            tourist_help_app,
+            text,
+            owner_key=owner_key_for(state.get("user_id"), session_id),
+            config=graph_config,
+            extra={
                 "current_intent": "unclassified",
                 "raw_coordinates": state.get("raw_coordinates"),
             },
-            config=graph_config,
         )
         return result.get("response") or "The Tourist Help Agent could not find a verified answer."
 
     if route == "feedback":
-        result = feedback_app.invoke(
-            {
-                "messages": [("user", text)],
+        result = run_turn(
+            feedback_app,
+            text,
+            owner_key=owner_key_for(state.get("user_id"), session_id),
+            config=graph_config,
+            extra={
                 "user_id": state.get("user_id"),
             },
-            config=graph_config,
         )
         return result.get("response") or "The Feedback Agent processed your request."
 
     if route == "execution":
-        result = execution_app.invoke(
-            {
-                "approval_status": "blocked",
-                "messages": [("user", text)],
-            },
+        result = run_turn(
+            execution_app,
+            text,
+            owner_key=owner_key_for(state.get("user_id"), session_id),
             config=graph_config,
+            extra={
+                "approval_status": "blocked",
+            },
         )
         return result.get("response") or "This booking requires an approved itinerary before it can proceed."
 
@@ -663,8 +669,15 @@ def render_approval_panel():
             get_supervisor(),
             planner_app,
         )
-        resumed = resume_graph.invoke(
-            Command(resume=resume_value),
+        auth_user = st.session_state.get("auth_user") or {}
+        owner_key = owner_key_for(
+            auth_user.get("user_id"),
+            st.session_state.get("session_id", "streamlit-default"),
+        )
+        resumed = resume_turn(
+            resume_graph,
+            resume_value,
+            owner_key=owner_key,
             config=resume_config,
         )
 
@@ -767,15 +780,9 @@ def handle_prompt(prompt, user):
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    recent_messages = []
-    for message in st.session_state.messages[-3:]:
-        role = "assistant" if message["role"] == "assistant" else "user"
-        recent_messages.append((role, message["content"]))
-
     state = {
         "user_id": user["user_id"],
         "session_id": st.session_state.session_id,
-        "messages": recent_messages,
         "curr_location": st.session_state.get("curr_location"),
         "current_intent": "unclassified",
     }
@@ -790,7 +797,13 @@ def handle_prompt(prompt, user):
             turn_index = len(st.session_state.get("messages", []))
             supervisor_config = {"configurable": {"thread_id": f"supervisor-{session_id}-{turn_index}"}}
             with st.spinner("Ra7al is identifying the best specialist..."):
-                final_state = get_supervisor().invoke(state, config=supervisor_config)
+                final_state = run_turn(
+                    get_supervisor(),
+                    prompt,
+                    owner_key=owner_key_for(user["user_id"], st.session_state.session_id),
+                    config=supervisor_config,
+                    extra=state,
+                )
             # When the supervisor finishes with FINISH/empty target, infer the actual
             # specialist from the last completed step so the route badge is meaningful.
             raw_route = final_state.get("target_subgraph") or final_state.get("next_agent", "profiling")
@@ -823,12 +836,9 @@ def handle_prompt(prompt, user):
                 # Only call dispatch_specialist if supervisor returned nothing (None, not empty string)
                 if specialist_response is None:
                     specialist_response = dispatch_specialist(route, prompt, state)
-        except Exception as _exc:
-            import traceback, sys
-            tb = traceback.format_exc()
+        except Exception:
             logger.exception("Request failed")
-            print(tb, file=sys.stderr, flush=True)
-            specialist_response = f"Sorry, something went wrong while handling that request. Please try again.\n\n**Debug info (remove before release):**\n```\n{tb[-2000:]}\n```"
+            specialist_response = "Sorry, something went wrong while handling that request. Please try again."
 
         if isinstance(specialist_response, dict):
             response = specialist_response.get("text", "")

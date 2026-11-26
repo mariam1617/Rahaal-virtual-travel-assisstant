@@ -1,5 +1,7 @@
 """Planner API endpoint for synchronous itinerary generation and validation."""
 
+from uuid import uuid4
+
 from fastapi import APIRouter
 
 from src.agents.planner.graph import planner_app
@@ -33,7 +35,7 @@ def create_plan(request: PlannerRequest) -> PlannerResponse:
             "errors": [],
             "constraint_errors": [],
         },
-        config={"configurable": {"thread_id": f"planner-{request.destination}-{request.duration_days}"}},
+        config={"configurable": {"thread_id": f"planner-anon-{uuid4().hex[:8]}"}},
     )
     plan = result.get("current_plan")
     interrupted = bool(result.get("__interrupt__"))

@@ -1,7 +1,7 @@
 # app/api/supervisor.py
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from src.runner import execute_graph_sync
+from src.runner import owner_key_for, run_turn
 from src.agents.supervisor.graph import create_supervisor_graph
 
 router = APIRouter(prefix="/supervisor", tags=["Supervisor Agent"])
@@ -30,17 +30,19 @@ def supervisor_chat(request: ChatRequest):
     Main entry point for user inquiries. 
     Synchronously routes the request through the Supervisor LangGraph.
     """
-    # 1. Construct the initial state
-    initial_state = {
-        "user_id": request.user_id,
-        "session_id": request.session_id,
-        "messages": [("user", request.message)],
-        "current_intent": "unclassified",
-        "raw_coordinates": request.coordinates
-    }
-    
-    # 2. Execute the graph (Dev 4)
-    final_state = execute_graph_sync(supervisor_app, initial_state)
+    # Execute the graph (Dev 4)
+    final_state = run_turn(
+        supervisor_app,
+        request.message,
+        owner_key=owner_key_for(request.user_id, request.session_id),
+        config={},
+        extra={
+            "user_id": request.user_id,
+            "session_id": request.session_id,
+            "current_intent": "unclassified",
+            "raw_coordinates": request.coordinates,
+        },
+    )
     
     response_text = final_state.get(
         "response",
