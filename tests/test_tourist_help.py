@@ -36,7 +36,7 @@ from src.agents.tourist_help.intent_resolver import (
 from src.agents.tourist_help.graph import create_tourist_help_graph, tourist_help_app
 from src.services.location import LocationResponse
 from src.state.schema import TripRequirements
-from src.agents.supervisor.router import create_supervisor_graph
+from src.agents.supervisor.graph import create_supervisor_graph
 
 
 # =========================================================================

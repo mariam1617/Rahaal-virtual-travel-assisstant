@@ -23,8 +23,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Dict, Iterable, List, Optional, Sequence, Set
 
-from src.rag.loader import Chunk, load_all_chunks
-from src.rag.text import query_groups, tokenize
+from src.rag.tourist_rag.loader import Chunk, load_all_chunks
+from src.rag.tourist_rag.text import query_groups, tokenize
 
 MIN_COVERAGE = 0.40        # below this the chunk does not really answer the question
 RELATIVE_CUTOFF = 0.50     # keep hits scoring >= 50% of the best hit

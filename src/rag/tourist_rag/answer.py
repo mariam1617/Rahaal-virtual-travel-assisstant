@@ -22,11 +22,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from src.rag.kb import Hit, KnowledgeBase, get_knowledge_base
-from src.rag.scope import (
+from src.rag.tourist_rag.kb import Hit, KnowledgeBase, get_knowledge_base
+from src.rag.tourist_rag.scope import (
     canonical_country, check_scope, extract_nationality, is_visa_query,
 )
-from src.rag.text import is_arabic, query_groups
+from src.rag.tourist_rag.text import is_arabic, query_groups
 
 MAX_ANSWER_CHARS = 650
 MAX_UNITS = 4

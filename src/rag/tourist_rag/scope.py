@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
-from src.rag.text import normalize_arabic
+from src.rag.tourist_rag.text import normalize_arabic
 
 # canonical (matches the visa CSV where possible) | place aliases | demonyms
 _COUNTRY_TABLE = """

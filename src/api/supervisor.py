@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from src.runner import execute_graph_sync
-from src.agents.supervisor.router import create_supervisor_graph
+from src.agents.supervisor.graph import create_supervisor_graph
 
 router = APIRouter(prefix="/supervisor", tags=["Supervisor Agent"])
 
