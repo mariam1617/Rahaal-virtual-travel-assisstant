@@ -28,6 +28,7 @@ class AppState(TypedDict, total=False):
     context_loaded: bool
     context_warning: str
     needs_profiling: bool
+    profiling_handoff: bool
     missing_constraints: List[str]
 
     # ---- Current trip (session) ----

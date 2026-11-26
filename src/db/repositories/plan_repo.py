@@ -46,6 +46,14 @@ class PlanRepository:
                     updated_at TEXT NOT NULL
                 )
             """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS conversation_state (
+                    owner_key TEXT PRIMARY KEY,
+                    requirements_json TEXT,
+                    needs_profiling INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                )
+            """)
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_plans_owner ON plans(owner_key, is_active)"
             )
@@ -145,3 +153,65 @@ class PlanRepository:
             )
             conn.commit()
             return cursor.rowcount
+
+    def save_requirements(
+        self,
+        owner_key: str,
+        requirements: TripRequirements | dict,
+        *,
+        needs_profiling: bool,
+    ) -> None:
+        if isinstance(requirements, TripRequirements):
+            requirements_json = requirements.model_dump_json()
+        elif isinstance(requirements, dict):
+            requirements_json = json.dumps(
+                requirements, ensure_ascii=False, sort_keys=True, default=str
+            )
+        else:
+            raise TypeError("requirements must be TripRequirements or dict")
+
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO conversation_state (
+                    owner_key, requirements_json, needs_profiling, updated_at
+                ) VALUES (?, ?, ?, ?)
+                ON CONFLICT(owner_key) DO UPDATE SET
+                    requirements_json = excluded.requirements_json,
+                    needs_profiling = excluded.needs_profiling,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    owner_key,
+                    requirements_json,
+                    int(needs_profiling),
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+            conn.commit()
+
+    def load_requirements(
+        self, owner_key: str
+    ) -> Tuple[Optional[TripRequirements], bool]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT requirements_json, needs_profiling FROM conversation_state "
+                "WHERE owner_key = ?",
+                (owner_key,),
+            ).fetchone()
+        if row is None:
+            return None, False
+        try:
+            requirements = TripRequirements.model_validate_json(row["requirements_json"])
+        except Exception:
+            logger.warning("Could not load corrupt conversation requirements", exc_info=True)
+            return None, False
+        return requirements, bool(row["needs_profiling"])
+
+    def clear_requirements(self, owner_key: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "DELETE FROM conversation_state WHERE owner_key = ?",
+                (owner_key,),
+            )
+            conn.commit()

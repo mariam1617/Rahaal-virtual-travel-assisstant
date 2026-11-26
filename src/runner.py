@@ -70,7 +70,9 @@ def run_turn(
     extra: Optional[Dict[str, Any]] = None,
     inject_requirements: bool = False,
 ) -> Dict[str, Any]:
-    plan, requirements = PlanRepository().load_active(owner_key)
+    repository = PlanRepository()
+    plan, requirements = repository.load_active(owner_key)
+    conversation_requirements, previously_profiling = repository.load_requirements(owner_key)
     reset = {**PER_TURN_RESET, "completed_steps": []}
     state = {
         "messages": [HumanMessage(content=user_text)],
@@ -79,10 +81,27 @@ def run_turn(
     }
     if plan is not None:
         state["current_plan"] = plan
-    if inject_requirements and requirements is not None:
+    if previously_profiling and conversation_requirements is not None:
+        state["trip_requirements"] = conversation_requirements
+    elif inject_requirements and requirements is not None:
         state["trip_requirements"] = requirements
     result = graph.invoke(state, config)
     _persist(owner_key, result)
+    current_requirements = result.get("trip_requirements") or state.get("trip_requirements")
+    if result.get("needs_profiling") is True and current_requirements is not None:
+        try:
+            repository.save_requirements(
+                owner_key,
+                current_requirements,
+                needs_profiling=True,
+            )
+        except Exception:
+            logger.warning("Could not persist conversation requirements", exc_info=True)
+    elif previously_profiling and (
+        result.get("profiling_handoff")
+        or "planner" in result.get("completed_steps", [])
+    ):
+        repository.clear_requirements(owner_key)
     return result
 
 
