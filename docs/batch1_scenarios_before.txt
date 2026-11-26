@@ -1,0 +1,7 @@
+xxxx                                                                     [100%]
+=========================== short test summary info ===========================
+XFAIL tests/test_e2e_scenarios.py::test_profiling_followup_does_not_invent_destination_or_end_early - Batch 1 thread/state lifecycle behavior is not implemented yet
+XFAIL tests/test_e2e_scenarios.py::test_rejected_plan_is_available_to_followup_modification - Batch 1 thread/state lifecycle behavior is not implemented yet
+XFAIL tests/test_e2e_scenarios.py::test_approval_resume_updates_the_supervisor_thread - Batch 1 thread/state lifecycle behavior is not implemented yet
+XFAIL tests/test_e2e_scenarios.py::test_booking_followup_has_the_current_plan - Batch 1 thread/state lifecycle behavior is not implemented yet
+4 xfailed in 1.62s
