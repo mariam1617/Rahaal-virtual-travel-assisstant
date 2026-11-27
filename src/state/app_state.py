@@ -5,18 +5,18 @@ Rules:
 - Nodes return only the keys they change (never `{**state, ...}` in new code).
 - Nodes return only NEW messages: {"messages": [ai_msg]}.
 """
-from typing import Annotated, Any, Dict, List, Optional
-from typing_extensions import TypedDict
+from typing import Annotated, Any
 
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
+from typing_extensions import TypedDict
 
 from src.state.schema import GeneratedPlan, TripRequirements, UserPreferences
 
 
 class AppState(TypedDict, total=False):
     # ---- Conversation & identity ----
-    messages: Annotated[List[BaseMessage], add_messages]
+    messages: Annotated[list[BaseMessage], add_messages]
     user_id: str
     session_id: str
     is_guest: bool                      # reserved (Dev 1: anonymous user isolation)
@@ -24,16 +24,16 @@ class AppState(TypedDict, total=False):
     response: str                       # final user-facing text for this turn
 
     # ---- Long-term memory / context hydration ----
-    user_preferences: Optional[UserPreferences]
+    user_preferences: UserPreferences | None
     context_loaded: bool
     context_warning: str
     needs_profiling: bool
     profiling_handoff: bool
-    missing_constraints: List[str]
+    missing_constraints: list[str]
 
     # ---- Current trip (session) ----
-    trip_requirements: Optional[TripRequirements]
-    current_plan: Optional[GeneratedPlan]
+    trip_requirements: TripRequirements | None
+    current_plan: GeneratedPlan | None
 
     # ---- Supervisor routing ----
     next_agent: str
@@ -44,28 +44,30 @@ class AppState(TypedDict, total=False):
     confidence: float
     is_egypt_scoped: bool
     rejection_reason: str
-    completed_steps: List[str]
+    completed_steps: list[str]
     handoff_count: int
     max_handoff_count: int
 
     # ---- Location (Story 2.1) ----
-    raw_coordinates: Optional[Dict[str, float]]
+    raw_coordinates: dict[str, float] | None
     coordinates: Any
     current_location: str               # canonical formatted address string
     curr_location: str                  # DEPRECATED alias of current_location
-    location_details: Dict[str, Any]    # structured: city, governorate, neighborhood, country_code, lat, lon, error
+    location_details: dict[str, Any]    # structured: city, governorate, neighborhood, country_code, lat, lon, error
 
     # ---- Tourist Help / RAG / verification (Stories 2.x) ----
     current_intent: str
     help_domain: str
     next_help_node: str
+    rag_status: str                   # answered | no_answer | out_of_scope | error | unknown
+    out_of_scope: bool
     candidate_response: str
     retrieved_context: str
     is_verified: bool
     verified_response: str
-    verification_result: Dict[str, Any]
+    verification_result: dict[str, Any]
     pending_question: str               # reserved (Dev 3): e.g. ask nationality
-    retrieval_sources: List[Dict[str, Any]]  # reserved (Dev 3)
+    retrieval_sources: list[dict[str, Any]]  # reserved (Dev 3)
     context: str                        # fallback for retrieved_context in verification
     draft_response: str                 # fallback for candidate_response in verification
     intent_category: str                # fallback for help_domain in verification
@@ -73,18 +75,18 @@ class AppState(TypedDict, total=False):
 
     # ---- Planner (Stories 3.x) ----
     is_constraint_valid: bool
-    constraint_errors: List[str]
+    constraint_errors: list[str]
     repair_attempts: int
     budget_overage: float
     total_cost: float
     is_temporal_valid: bool
     is_accessibility_valid: bool
     is_advanced_valid: bool
-    temporal_errors: List[str]
-    accessibility_errors: List[str]
-    advanced_errors: List[str]
+    temporal_errors: list[str]
+    accessibility_errors: list[str]
+    advanced_errors: list[str]
     advanced_repair_attempts: int
-    evaluation: Dict[str, Any]
+    evaluation: dict[str, Any]
     plan_quality: str
     is_executable: bool
 
@@ -95,22 +97,23 @@ class AppState(TypedDict, total=False):
     approval_required: bool
     booking_status: str
     booking_attempts: int
-    bookings: List[Dict[str, Any]]
-    booking_errors: List[str]
+    booking_retryable: bool
+    bookings: list[dict[str, Any]]
+    booking_errors: list[str]
     calendar_status: str
-    calendar_events: List[Dict[str, Any]]
-    calendar_errors: List[str]
-    errors: List[str]
+    calendar_events: list[dict[str, Any]]
+    calendar_errors: list[str]
+    errors: list[str]
     mock_booking_failure: bool          # test mock flag
-    mock_booking_failures_remaining: Optional[int]  # test mock flag
+    mock_booking_failures_remaining: int | None  # test mock flag
     mock_calendar_failure: bool         # test mock flag
 
     # ---- Feedback & memory (Stories 5.x) ----
     feedback_type: str
     feedback_confidence: float
     feedback_reasoning: str
-    feedback_classification: Dict[str, Any]
-    extracted_insights: List[Dict[str, Any]]
-    pending_preferences: Dict[str, Any]
-    plan_modification: Dict[str, Any]
+    feedback_classification: dict[str, Any]
+    extracted_insights: list[dict[str, Any]]
+    pending_preferences: dict[str, Any]
+    plan_modification: dict[str, Any]
     greeted: bool                       # reserved (Dev 4): greet only once

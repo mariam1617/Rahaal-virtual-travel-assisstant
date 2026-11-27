@@ -19,7 +19,7 @@ def evaluate_plan(plan: GeneratedPlan, errors: list[str] | None = None) -> Dict[
     }
 
 
-def plan_evaluation_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def plan_evaluation_node(state: dict[str, Any]) -> dict[str, Any]:
     """Grade the validated itinerary and expose the result in graph state."""
     plan = state.get("current_plan")
     evaluation = evaluate_plan(plan, state.get("advanced_errors", [])) if isinstance(plan, GeneratedPlan) else {
@@ -45,7 +45,7 @@ def plan_evaluation_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "current_plan": updated_plan,
         "response": response,
         "messages": [AIMessage(content=response)],
-        "next_agent": "planner_completed" if is_executable else "evaluation_fallback",
+        "next_agent": "human_approval" if is_executable else "evaluation_fallback",
     }
 
 

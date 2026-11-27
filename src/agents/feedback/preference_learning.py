@@ -9,22 +9,22 @@ import hashlib
 import math
 import os
 import re
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List
+
 from langchain_core.messages import AIMessage
 
 from src.state.schema import (
     DietaryPreference,
-    UserInsight,
     ExtractedPreferences,
     PreferenceItem,
+    UserInsight,
 )
 from src.utils.messages import last_user_text
-
 
 EMBEDDING_DIM = 384
 
 
-def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> List[float]:
+def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     """
     Computes a deterministic, unit-normalized semantic embedding vector.
     Compatible with cosine similarity and vector store indexing without
@@ -68,13 +68,13 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
     budget tiers, and vector embeddings.
     """
     lower = text.lower().strip()
-    insights: List[UserInsight] = []
-    items: List[PreferenceItem] = []
-    dietary_list: List[DietaryPreference] = []
-    interests_list: List[str] = []
-    budget_level: Optional[str] = None
-    accessibility_list: List[str] = []
-    habits_list: List[str] = []
+    insights: list[UserInsight] = []
+    items: list[PreferenceItem] = []
+    dietary_list: list[DietaryPreference] = []
+    interests_list: list[str] = []
+    budget_level: str | None = None
+    accessibility_list: list[str] = []
+    habits_list: list[str] = []
 
     # 1. Dietary Preference Extraction
     if re.search(r"\bvegan\b", lower):

@@ -1,10 +1,12 @@
 import logging
-from typing import Any, Dict, Optional
+import typing
+from functools import lru_cache
 
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
 from src.db.repositories.plan_repo import PlanRepository
+from src.history.hooks import rating_reply, record_if_approved
 from src.services.profile_service import ProfileService
 from src.state.schema import GeneratedPlan
 
@@ -17,8 +19,11 @@ PER_TURN_RESET = {
     "advanced_repair_attempts": 0,
     "booking_attempts": 0,
 }
+@lru_cache(maxsize=1)
+def _get_plan_repository():
+    return PlanRepository()
 
-def execute_graph_sync(compiled_graph: Any, input_state: Dict[str, Any]) -> Dict[str, Any]:
+def execute_graph_sync(compiled_graph: typing.Any, input_state: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """
     Executes a LangGraph compiled graph synchronously.
    
@@ -38,13 +43,13 @@ def resume_target(pending: dict, supervisor_graph, planner_graph):
     return graph, {"configurable": {"thread_id": pending["thread_id"]}}
 
 
-def owner_key_for(user_id: Optional[str], session_id: str) -> str:
+def owner_key_for(user_id: str | None, session_id: str) -> str:
     if user_id and ProfileService.default().is_registered(user_id):
         return f"user:{user_id}"
     return f"guest:{session_id}"
 
 
-def _persist(owner_key: str, result: Dict[str, Any]) -> None:
+def _persist(owner_key: str, result: dict[str, typing.Any]) -> None:
     try:
         plan = result.get("current_plan")
         if plan is None:
@@ -57,20 +62,24 @@ def _persist(owner_key: str, result: Dict[str, Any]) -> None:
             plan = GeneratedPlan.model_validate(plan)
         if plan is not None:
             PlanRepository().save_active(owner_key, plan, result.get("trip_requirements"))
+        record_if_approved(owner_key, result)           # never raises; registered users only
     except Exception:
         logger.warning("Could not persist active plan", exc_info=True)
 
 
 def run_turn(
-    graph: Any,
+    graph: typing.Any,
     user_text: str,
     *,
     owner_key: str,
-    config: Dict[str, Any],
-    extra: Optional[Dict[str, Any]] = None,
+    config: dict[str, typing.Any],
+    extra: dict[str, typing.Any] | None = None,
     inject_requirements: bool = False,
-) -> Dict[str, Any]:
-    repository = PlanRepository()
+) -> dict[str, typing.Any]:
+    early = rating_reply(owner_key, user_text)      # history/rating chat is answered here, graph skipped
+    if early is not None:
+        return early
+    repository = _get_plan_repository()
     plan, requirements = repository.load_active(owner_key)
     conversation_requirements, previously_profiling = repository.load_requirements(owner_key)
     reset = {**PER_TURN_RESET, "completed_steps": []}
@@ -84,7 +93,8 @@ def run_turn(
     if previously_profiling and conversation_requirements is not None:
         state["trip_requirements"] = conversation_requirements
     elif inject_requirements and requirements is not None:
-        state["trip_requirements"] = requirements
+        if "trip_requirements" not in (extra or {}):
+            state["trip_requirements"] = requirements
     result = graph.invoke(state, config)
     _persist(owner_key, result)
     current_requirements = result.get("trip_requirements") or state.get("trip_requirements")
@@ -106,12 +116,12 @@ def run_turn(
 
 
 def resume_turn(
-    graph: Any,
-    resume_value: Any,
+    graph: typing.Any,
+    resume_value: typing.Any,
     *,
     owner_key: str,
-    config: Dict[str, Any],
-) -> Dict[str, Any]:
+    config: typing.Dict[str, typing.Any],
+) -> typing.Dict[str, typing.Any]:
     result = graph.invoke(Command(resume=resume_value), config)
     _persist(owner_key, result)
     return result

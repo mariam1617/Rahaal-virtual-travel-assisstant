@@ -86,3 +86,12 @@ The complete baseline is `45 failed, 269 passed, 4 xfailed` (see `docs/batch1_be
 - Added SQLite `conversation_state` storage for serialized requirements plus `needs_profiling`; `run_turn` injects only those saved requirements whose previous turn ended in profiling, persists updated requirements while questions remain, and clears them after the planner hand-off. Ordinary plan requirements remain opt-in through the existing `inject_requirements` parameter.
 - `tests/test_profiling_handoff.py` covers “Hi” asking for details, a separate-thread “3 days, $500” turn asking only for the destination, and “Luxor” handing off to the real offline planner, plus missing-destination and week/weekend extraction. The scenario also verifies plan persistence and conversation-state clearing.
 - Validation: `tests/test_profiling_handoff.py`: 3 passed; focused existing profiling extraction/node tests: 4 passed; profiling persistence plus resume tests: 7 passed. Syntax and whitespace checks passed.
+- The Step 5 commit command reported denial, but commit `1df6f53` is now present and contains the Step 5 changes. No second commit attempt was made.
+
+## Step 6 — geocoding edge cases
+
+- Overlap check: `origin/develop` remains absent. Remote history contains the structured geocoding service work but no Step 6 coordinate-zero or outside-Egypt resolver handling.
+- `extract_coordinates` now uses explicit `None` checks for latitude and longitude aliases, preserving a valid zero latitude. `resolve_location_node` now marks successful non-Egypt reverse-geocodes `outside_egypt`, clears raw coordinates, and removes any previous `current_location`; existing success and failure branches are unchanged.
+- Added offline stub tests for latitude zero, Paris, Cairo, and geocoder failure with serialized output containing no “Location unavailable” text. Tourist Help messaging for the outside-Egypt result remains Dev 3’s responsibility and is not changed here.
+- Validation: `tests/test_location_edges.py`: 4 passed; `tests/test_geocoding.py`: 14 passed. Combined with `tests/test_tourist_help.py`, the location tests passed; the 10 Tourist Help failures are all listed in the Step 0 baseline.
+- Step 6 changes remain uncommitted. A full-worktree `git diff --check` also reports trailing whitespace in the pre-existing `app.py` logging/spacing edits; the Step 6 file and notes pass targeted whitespace checks.

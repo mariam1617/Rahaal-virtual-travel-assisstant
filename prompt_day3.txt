@@ -1,0 +1,286 @@
+<USER_REQUEST>
+# Task: Preference inversion/removal (#4), structured geocoding with cache (#5), SQLite insights (#13)
+
+Context: Ra7al LangGraph travel assistant (Python, pydantic v2, SQLite). Already merged on `develop`: unified `AppState` (Day 1) and `ProfileService` + schema changes (Day 2: `UserPreferences.liked_interests / avoided_interests / travel_habits`, `PreferenceItem`, `merge_extracted`, guest isolation). Branch from updated `develop` as `feature/prefs-geo-insights`.
+
+Work in THREE separate commits, in this order, so the last can be dropped if time runs out:
+- Commit A: #4 preference inversion/removal
+- Commit B: #5 geocoding
+- Commit C: #13 SQLite insights
+
+## Hard constraints
+- Other devs own these areas today; keep diffs minimal there:
+  - `src/agents/tourist_help/` (Dev 3): the ONLY allowed edit is the body of `resolve_location_node` in `intent_resolver.py` (plus imports it needs).
+  - `src/agents/feedback/` (Dev 4): the ONLY allowed edit is `ltm_preference_update_node` in `preference_learning.py` (use `apply_extracted_with_changes` and the `changes` text); do not touch other functions there.
+  - `src/agents/planner/`, `src/agents/execution/`, supervisor graph/router, prompts: do not touch.
+- Additive schema changes only. Keep existing public names working.
+- No new dependencies. Use `logging`, never `print`. Never leak raw exception text into user-visible fields.
+- Do not enable `PRAGMA foreign_keys`.
+
+## Step 0: Baseline
+1. `git checkout develop && git pull && git checkout -b feature/prefs-geo-insights`
+2. Confirm `ProfileService`, `merge_extracted`, `PreferenceItem`, `AppState` exist. If not, stop and report.
+3. `pytest -q 2>&1 | tee docs/day3_baseline.txt`
+
+## Step 1: Read-only audit -> `docs/day3_audit.md`
+- `cat src/services/location.py src/config.py src/services/location_services.py`
+- `grep -rn "LocationResponse\|reverse_geocode\|resolve_location_node\|location_details\|formatted_address" src tests`
+- `grep -rn "Location unavailable" src tests`
+- `grep -rn "USER_INSIGHTS_STORE\|search_user_insights\|store_insight_embedding\|compute_insight_embedding\|cosine_similarity" src tests`
+- `grep -rn "apply_extracted\|merge_extracted\|ExtractedPreferences(" src tests`
+Summarize with file:line, and note whether `search_user_insights` has ANY caller outside tests.
+
+# COMMIT A: Preference inversion and removal (#4)
+
+## A1. Schema (additive)
+In `src/state/schema.py`: add `polarity: Literal["like", "avoid"] = "like"` to `UserInsight`.
+
+## A2. Pure merge logic (`src/services/profile_service.py`)
+Add these helpers and replace the body of `merge_extracted` so it (1) applies the legacy `ExtractedPreferences` fields exactly as before, then (2) applies `extracted.items`. `merge_extracted` must stay a PURE function (no DB, no I/O) and must return a `UserPreferences`; add a sibling that also returns the human-readable changes.
+
+```python
+import re
+from dataclasses import dataclass, field
+
+def _norm(v: str) -> str:
+    return re.sub(r"\s+", " ", (v or "").strip().lower())
+
+def _key(v: str) -> str:
+    """Comparison key: lowercase and naive singular so 'museum' == 'museums'."""
+    k = _norm(v)
+    return k[:-1] if len(k) > 3 and k.endswith("s") and not k.endswith("ss") else k
+
+def _add(lst: list, value: str) -> None:
+    if _key(value) not in {_key(x) for x in lst}:
+        lst.append(_norm(value))
+
+def _drop(lst: list, value: str) -> bool:
+    k, n = _key(value), len(lst)
+    lst[:] = [x for x in lst if _key(x) != k]
+    return len(lst) != n
+
+@dataclass
+class ApplyResult:
+    profile: "UserPreferences"
+    changes: list[str] = field(default_factory=list)
+```
+
+`apply_items(p, items) -> ApplyResult` semantics (implement exactly; later items win; idempotent):
+
+| category | polarity "like" | polarity "avoid" |
+|---|---|---|
+| interest | `_drop` from avoided, `_add` to liked | `_drop` from liked, `_add` to avoided |
+| dietary | add enum (value must be a `DietaryPreference` value, else skip + DEBUG log); remove `NONE`; if the value is "none" set `[NONE]` | remove that enum if present; if list becomes empty set `[NONE]` |
+| accessibility | add | remove (log a WARNING: removing an accessibility need) |
+| travel_habit | add | remove |
+| budget_level | set if value in {"budget","moderate","luxury"} | ignore (DEBUG log) |
+
+Other rules:
+- Items with `scope != "long_term"` are skipped (DEBUG log). They are for the current trip only.
+- Empty/whitespace `value` is skipped.
+- `changes` gets one short line per effective change, e.g. `"avoided: museums (was liked)"`, `"diet removed: vegan"`, `"liked: street food"`.
+- `merge_extracted(p, ex)` = legacy merge, then `apply_items(...)`, return `.profile`. Add `merge_extracted_with_changes(p, ex) -> ApplyResult` (also include legacy-field additions in `changes` via a simple before/after set diff).
+
+## A3. Service API
+In `ProfileService`:
+- `apply_extracted_with_changes(user_id, extracted, current=None) -> ApplyResult` (the new core). Registered user: persist via `repo.update_profile_atomic` using `merge_extracted_with_changes` inside the mutate callback (capture the `changes`). Guest/unknown/empty id: pure merge on `current or guest_profile()`, no DB.
+- Keep `apply_extracted(...) -> UserPreferences` and make it return `apply_extracted_with_changes(...).profile`.
+- `forget(user_id, category: str, value: str) -> Optional[UserPreferences]`: registered users only (else `None`); removes the value from the matching profile list (`dietary` empty -> `[NONE]`; `interest` removes from BOTH liked and avoided) via `update_profile_atomic`. (Commit C extends it to delete the matching insight rows.)
+- Profile persistence of `avoided_interests` already exists from Day 2; verify the roundtrip.
+
+## A4. Wire the feedback node (tiny edit)
+In `ltm_preference_update_node` only: call `apply_extracted_with_changes`, keep `"user_preferences": result.profile`, and when `result.changes` is non-empty use `"; ".join(result.changes)` in the confirmation text instead of the old `summary_phrase`. Guests: say it applies to this session only (already done on Day 2; keep).
+
+## A5. Tests (`tests/test_preference_inversion.py`)
+1. Remove the strict `xfail` from the Day 2 placeholder test `test_dislike_museums_moves_to_avoided`; it must pass.
+2. like then avoid then like for "museums": final state liked only; `avoided_interests` empty.
+3. Plural/singular: liked has "museums", avoid "museum" -> moved to avoided (single entry, no duplicate).
+4. dietary: `[VEGAN]`, avoid "vegan" -> `[NONE]`; like "halal" on `[NONE]` -> `[HALAL]`; unknown dietary value ("pescatarian") is ignored without error.
+5. accessibility add/remove; travel_habit add/remove; `budget_level` like sets, avoid ignored.
+6. `scope="this_trip"` items change nothing and produce no changes.
+7. Idempotence: applying the same items twice equals applying once.
+8. Registered user: inversion persists across a NEW `ProfileService` instance on the same DB file. Guest: inversion works in-session and writes nothing to SQLite.
+9. `forget("u","interest","museums")` removes it from both lists.
+10. Scenario 2 unit part: message "I don't like museums" simulated as `PreferenceItem(category="interest", value="museums", polarity="avoid", scope="long_term")` against a profile with museums liked -> museums in `avoided_interests`, not in `liked_interests`.
+
+Commit A message: `feat(profile): preference polarity inversion/removal and forget()`
+
+# COMMIT B: Structured Nominatim geocoding with caching (#5)
+
+## B1. Model (`src/services/location.py`), additive
+Extend `LocationResponse` (keep existing kwargs `city`, `country`, `formatted_address`, `error` working; adapt to whether it is a pydantic model or dataclass). Make `formatted_address` default to `None` (NEVER the string "Location unavailable"). Add optional fields: `lat`, `lon`, `governorate`, `neighborhood`, `country_code` (lowercase ISO, e.g. "eg"), `source` ("nominatim" | "cache" | "mock"). Add:
+
+```python
+@property
+def ok(self) -> bool:
+    return self.error is None
+
+@property
+def in_egypt(self) -> Optional[bool]:
+    return None if not self.country_code else self.country_code == "eg"
+
+@property
+def label(self) -> Optional[str]:
+    """Short human label for chat text: 'Zamalek, Cairo' (never the long display_name)."""
+    parts = list(dict.fromkeys(p for p in [self.neighborhood, self.city or self.governorate] if p))
+    if parts:
+        return ", ".join(parts)
+    if self.formatted_address:
+        return ", ".join(x.strip() for x in self.formatted_address.split(",")[:2])
+    return None
+
+def to_details(self, status: str, stale: bool = False) -> dict:
+    return {"status": status, "stale": stale, "lat": self.lat, "lon": self.lon,
+            "city": self.city, "governorate": self.governorate, "neighborhood": self.neighborhood,
+            "country": self.country, "country_code": self.country_code, "in_egypt": self.in_egypt,
+            "formatted_address": self.formatted_address, "label": self.label,
+            "error": self.error, "source": self.source}
+```
+`error` is always a SHORT CODE: `invalid_coordinates | timeout | http_error | bad_response | no_address | disabled | mock_unavailable`. Never put raw exception text there (log it instead).
+
+## B2. Settings (`src/config.py`)
+Follow the existing pattern (pydantic-settings or `os.getenv`). Add with defaults: `geocoder_provider="nominatim"` (also accepts `"mock"` and `"mock_fail"`), `geocoder_base_url="https://nominatim.openstreetmap.org/reverse"`, `geocoder_contact` (env `GEOCODER_CONTACT`, default empty), `geocoder_timeout_s=5.0`, `geocoder_cache_ttl_s=86400`, `geocoder_fail_ttl_s=30`, `geocoder_min_interval_s=1.0`. Add them to `.env.example` if it exists.
+
+## B3. Rewrite `src/services/location_services.py::reverse_geocode`
+Keep the signature `reverse_geocode(lat: float, lon: float) -> LocationResponse`. Behavior, in order:
+1. Validate: finite floats, -90..90 / -180..180, else return `LocationResponse(lat=lat, lon=lon, error="invalid_coordinates")` WITHOUT any HTTP call.
+2. Provider `mock`: deterministic Zamalek, Cairo result (`source="mock"`). Provider `mock_fail`: `error="mock_unavailable"`. (Used by the Days 6-7 end-to-end test for scenario 4.)
+3. Cache lookup keyed by `(round(lat, 3), round(lon, 3))` (about 110 m). Hit -> return a copy with `source="cache"`. Successes live `geocoder_cache_ttl_s`; failures are negatively cached for `geocoder_fail_ttl_s` so an outage does not mean one request per turn. Bounded size (about 512 entries, drop oldest). Thread-safe (`threading.Lock`). Make the clock injectable (module-level `_now = time.monotonic`) so tests can expire entries without sleeping.
+4. Throttle (Nominatim public policy: at most 1 request per second):
+
+```python
+_lock, _last = threading.Lock(), 0.0
+def _throttle(min_interval: float) -> None:
+    global _last
+    with _lock:
+        wait = min_interval - (time.monotonic() - _last)
+        if wait > 0:
+            time.sleep(wait)
+        _last = time.monotonic()
+```
+5. Request: `requests.get(base_url, params={"lat": lat, "lon": lon, "format": "jsonv2", "zoom": 16, "addressdetails": 1, "accept-language": "en"}, headers={"User-Agent": f"{settings.project_name} ({settings.geocoder_contact or 'no-contact'})"}, timeout=...)`. Catch `requests.Timeout` -> `timeout`; `requests.RequestException`/HTTP status errors -> `http_error`; JSON decode failure -> `bad_response`. Log details at WARNING with `exc_info`, but not in the returned object.
+6. Parse (Nominatim returns 200 with `{"error": "Unable to geocode"}` for ocean/desert points -> `no_address`):
+   - `city` = `address.city or town or village`
+   - `governorate` = `address.state`, with a trailing " Governorate" stripped
+   - `neighborhood` = `address.suburb or neighbourhood or city_district or quarter`
+   - `country`, `country_code = address.country_code.lower()`, `formatted_address = display_name`, `lat`/`lon` = the input coordinates, `source="nominatim"`
+7. Cache the result per step 3 and return it.
+
+## B4. `resolve_location_node` (only this function body in `src/agents/tourist_help/intent_resolver.py`)
+
+```python
+def resolve_location_node(state):
+    coords = extract_coordinates(state)
+    if coords is None:
+        return state                      # unchanged behavior
+    lat, lon = coords
+    loc = reverse_geocode(lat=lat, lon=lon)
+    if not loc.ok:
+        logger.warning("[LocationResolver] geocoding failed (%s) for (%s, %s)", loc.error, lat, lon)
+        # Do NOT write any 'unavailable' text. Keep raw coordinates (retry next turn, negative cache protects the API)
+        # and keep any previous current_location untouched, flagging it as stale.
+        return {**state, "location_details": loc.to_details(
+            status="unavailable", stale=bool(state.get("current_location")))}
+    return {**state,
+            "current_location": loc.label or loc.formatted_address,
+            "raw_coordinates": None,
+            "location_details": loc.to_details(status="ok")}
+```
+`location_details` now keeps `lat`/`lon` (previously lost after resolution), so later nodes (recommendations by distance) can use them. Do not change `extract_coordinates`.
+
+## B5. Tests (`tests/test_geocoding.py`)
+Mock HTTP by monkeypatching `src.services.location_services.requests.get` with a fake response object (no new deps); also monkeypatch `time.sleep` and the module `_now`. Include a realistic Cairo fixture JSON (state "Cairo Governorate", suburb "Zamalek", country_code "eg").
+1. Parse success: label "Zamalek, Cairo"; governorate "Cairo" (suffix stripped); `in_egypt` is True; `source == "nominatim"`.
+2. Cache: two calls within the same ~110 m produce ONE HTTP call; second `source == "cache"`; after advancing `_now` beyond the TTL a new HTTP call happens.
+3. Negative cache: a failing call is not retried within `geocoder_fail_ttl_s`, and is retried afterward.
+4. Error mapping: timeout -> `"timeout"`; connection error -> `"http_error"`; 500 -> `"http_error"`; invalid JSON -> `"bad_response"`; `{"error": "Unable to geocode"}` -> `"no_address"`. In every case `formatted_address is None` and the raw exception text is not present anywhere in the returned object.
+5. Invalid coordinates (lat 200) -> `invalid_coordinates` and zero HTTP calls.
+6. Throttle: two uncached calls back to back trigger `time.sleep` with a positive value.
+7. Non-Egypt result: `country_code == "fr"` -> `in_egypt is False` (no exception, no behavior change).
+8. `resolve_location_node` failure: with a failing geocoder, `json.dumps(result, default=str)` does NOT contain "Location unavailable"; `current_location` untouched (absent if absent before); `raw_coordinates` preserved; `location_details["status"] == "unavailable"`. With a previous `current_location` set, `stale is True` and the value is unchanged.
+9. `resolve_location_node` success: `current_location == "Zamalek, Cairo"`, `raw_coordinates is None`, `location_details["lat"]` and `["lon"]` are set.
+10. Scenario 4 (graph-level, tolerant): with `GEOCODER_PROVIDER=mock_fail`, `tourist_help_app.invoke({"messages": [("user", "I need an ambulance, emergency")], "raw_coordinates": {"lat": 30.0444, "lon": 31.2357}})`. Assert it does not raise, `response` is non-empty, and "Location unavailable" is absent from the entire output. If the verification node needs an LLM/network and cannot be isolated by monkeypatching the existing LLM getter, `pytest.skip` with a clear reason and report it in the PR (Days 6-7 will cover it end to end).
+11. `grep -rn "Location unavailable" src` must return nothing (assert this in a test by scanning `src`).
+
+Commit B message: `feat(geo): structured Nominatim geocoding with cache, throttle and no failure leak`
+
+# COMMIT C: SQLite-backed insights (#13)
+
+Do this only after A and B are committed and green. If `search_user_insights` has no real callers (see audit), keep it minimal.
+
+## C1. New `src/db/repositories/insight_repo.py`
+`SQLiteInsightRepository(db_path: Optional[str] = None)` using the same `DEFAULT_DB_PATH` and the same `_connect()` context-manager pattern as `user_repo.py` (always closes the connection). Creates (if not exists) at init:
+
+```sql
+CREATE TABLE IF NOT EXISTS user_insights (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  insight_type TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  polarity TEXT NOT NULL DEFAULT 'like',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  raw_text TEXT NOT NULL DEFAULT '',
+  confidence REAL NOT NULL DEFAULT 1.0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(user_id, insight_type, key)
+);
+CREATE INDEX IF NOT EXISTS idx_insights_user ON user_insights(user_id);
+```
+Methods: `upsert(user_id, insight: dict)` (ON CONFLICT DO UPDATE, preserving `created_at`; user_id lowercased/stripped), `list(user_id, limit=100)`, `delete(user_id, insight_type, key) -> bool`, `delete_all(user_id) -> int`, `search(user_id, query, top_k=3)`. There are NO embeddings in this table: the old hashed vectors were not semantic. `search` scores token overlap: `|query_tokens ∩ doc_tokens| / |query_tokens|`, where doc tokens come from key, value, tags and raw_text (use `_key`-style singularization on tokens); return only score > 0, sorted descending, as dicts with a `similarity_score` field (same shape as before).
+
+## C2. Wire into `ProfileService`
+- Constructor: `ProfileService(repo=None, insight_repo=None)`; the default insight repo uses `repo.db_path`.
+- In `apply_extracted_with_changes` for REGISTERED users, after the profile update succeeds (wrap in try/except, log, never fail the profile write):
+  - For each effective long-term `PreferenceItem`: upsert an insight with `insight_type=item.category`, `key=_key(item.value)`, `value`, `polarity`, `tags=[category, polarity, key]`, `raw_text=item.evidence`, `confidence=1.0`. A later opposite polarity overwrites the same row (this is the inversion).
+  - For items that REMOVE something (dietary / accessibility / travel_habit with polarity "avoid"): delete the matching insight row instead of upserting.
+  - For legacy `extracted.insights`: upsert them too (ignore their `embedding`).
+- Guests: store nothing.
+- `forget(...)` additionally deletes the matching insight rows.
+- Add `get_insights(user_id)` and `search_insights(user_id, query, top_k=3)`.
+- `SQLiteUserRepository.delete(user_id)` must also remove that user's insights: add `DELETE FROM user_insights WHERE user_id = ?` inside the existing delete transaction, wrapped in `try/except sqlite3.OperationalError` (the table may not exist).
+
+## C3. Remove the in-memory store (`src/db/profile_store.py`)
+Delete `USER_INSIGHTS_STORE`. Make `store_insight_embedding` and `search_user_insights` thin DEPRECATED wrappers over `ProfileService.default()`. Stop importing `compute_insight_embedding` there. Leave `cosine_similarity` and `compute_insight_embedding` defined where they are (another dev owns that file); they are simply no longer used by the store. Update any test that imported `USER_INSIGHTS_STORE`.
+
+## C4. Tests (`tests/test_insights.py`)
+1. Upsert is idempotent (same item twice gives one row); inversion overwrites polarity on the same row; `created_at` is preserved while `updated_at` changes.
+2. Persistence: data survives a new `ProfileService`/repo instance on the same DB file (restart simulation).
+3. Removal items delete the insight row; `forget` deletes insight rows and the profile entry.
+4. `search_insights("museum")` ranks the museums insight first; unrelated query returns `[]`.
+5. Guests persist nothing; unknown user ids persist nothing.
+6. `repo.delete(user_id)` removes insights.
+7. `grep -rn "USER_INSIGHTS_STORE" src` is empty.
+8. Raw evidence text is stored only in `raw_text` and is gone after `forget`.
+
+Commit C message: `feat(profile): SQLite-backed insights, remove in-memory store`
+
+# Step Final: Docs, verify, PR
+1. Update `docs/profiles.md`: polarity table, `forget`, `ApplyResult`, insights table, "guests are never persisted". Create `docs/location.md`: `location_details` contract (keys above), `status`/`stale` semantics, providers (`nominatim` | `mock` | `mock_fail`), cache/throttle behavior, and a note that the public Nominatim server requires a valid identifying User-Agent with contact, allows about 1 request/second, and is not meant for heavy use (use a self-hosted instance or a commercial provider for production).
+2. `pytest -q` compared with `docs/day3_baseline.txt`: no new failures; skipped tests listed with reasons.
+3. `git diff --stat`: confirm edits in `tourist_help/` and `feedback/` are confined to the two allowed functions.
+4. PR description: audit summary, three commits and what each contains, any test rewritten and why, skip reasons, and the contracts below.
+
+`ProfileService.apply_extracted_with_changes(user_id, extracted, current) -> ApplyResult(profile, changes)`. Polarity semantics per category are in `docs/profiles.md`. Items with `scope="this_trip"` are NOT persisted; use them directly in the modifier. `forget(user_id, category, value)` exists for "forget X".
+`state["location_details"]` always has `status` ("ok" | "unavailable") and `stale`; `current_location` is a short label like "Zamalek, Cairo" and may be ABSENT when geocoding failed and nothing was known before; `lat`/`lon` stay in `location_details`; `in_egypt` is `None` when unknown. For tests use `GEOCODER_PROVIDER=mock` or `mock_fail`.
+
+- Everyone: `USER_INSIGHTS_STORE` is gone; hashed embeddings are no longer used by the store.
+
+## Definition of done
+- Interests invert correctly (liked <-> avoided, singular/plural safe); dietary/accessibility/habit removal works; `forget` works; all persisted, guests in-session only.
+- `reverse_geocode` returns structured, cached, throttled results with short error codes; "Location unavailable" cannot appear anywhere in `src` or in graph output.
+- Insights are in SQLite with no embeddings; in-memory store removed.
+- Three commits, tests green versus baseline, docs updated.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-26T11:22:19+02:00.
+
+The user's current state is as follows:
+Other open documents:
+- f:\E\NLP\DEPI\Project\src\db\profile_store.py (LANGUAGE_UNSPECIFIED)
+- f:\E\NLP\DEPI\Project\src\agents\supervisor\context.py (LANGUAGE_UNSPECIFIED)
+- f:\E\NLP\DEPI\Project\src\agents\feedback\preference_learning.py (LANGUAGE_UNSPECIFIED)
+- f:\E\NLP\DEPI\Project\data\ra7al.db (LANGUAGE_UNSPECIFIED)
+- f:\E\NLP\DEPI\Project\src\state\overall_state.py (LANGUAGE_UNSPECIFIED)
+</ADDITIONAL_METADATA>

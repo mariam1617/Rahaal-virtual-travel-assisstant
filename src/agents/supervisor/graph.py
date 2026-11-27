@@ -1,8 +1,9 @@
 from langgraph.graph import END, START, StateGraph
-from langgraph.checkpoint.memory import MemorySaver
 
-from src.agents.feedback.profiling import profiling_agent_node
-from src.agents.feedback.profiling import detect_missing_constraints
+from src.agents.feedback.profiling import (
+    detect_missing_constraints,
+    profiling_agent_node,
+)
 from src.agents.supervisor.context import hydrate_context_node, route_context
 from src.agents.supervisor.router import (
     out_of_scope_responder_node,
@@ -24,7 +25,7 @@ def route_after_profiling(state: AppState) -> str:
 
 
 def route_after_planner(state: AppState) -> str:
-    if state.get("profiling_handoff"):
+    if state.get("profiling_handoff") is True:
         if state.get("approval_status") in {"approved", "rejected"} or state.get(
             "next_agent"
         ) in {"execution_pending", "human_approval_completed"}:

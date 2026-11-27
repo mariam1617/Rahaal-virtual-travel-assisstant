@@ -1,6 +1,8 @@
 # app/api/supervisor.py
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+from langgraph.checkpoint.memory import MemorySaver
+
 from src.runner import owner_key_for, run_turn
 from src.agents.supervisor.graph import create_supervisor_graph
 
@@ -35,7 +37,7 @@ def supervisor_chat(request: ChatRequest):
         supervisor_app,
         request.message,
         owner_key=owner_key_for(request.user_id, request.session_id),
-        config={},
+        config={"configurable": {"thread_id": f"supervisor-api-{request.session_id}"}},
         extra={
             "user_id": request.user_id,
             "session_id": request.session_id,

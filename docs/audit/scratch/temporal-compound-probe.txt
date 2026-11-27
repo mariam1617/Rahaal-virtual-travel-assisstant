@@ -1,0 +1,18 @@
+Focused LLM-disabled runtime probe
+
+1) validate_temporal with activity opening_time/closing_time but no start_time/end_time:
+TEMPORAL_ERROR= TypeError '<' not supported between instances of 'NoneType' and 'float'
+Call: src/agents/planner/temporal_validator.py:26 validate_temporal()
+Cause: after recording missing start/end at lines 37-40, line 56 still compares start < opening.
+
+2) feedback_app.invoke with a two-day plan and:
+"I am vegetarian, so change Day 2 dinner to a vegetarian restaurant"
+COMPOUND_DAY2= {
+  'feedback_type': 'both',
+  'notes': ' Noted your preference for **diet: vegetarian** for this session. Now updating your active itinerary...',
+  'days': [
+    ['Koshary Abou Tarek & Vegetarian Delights'],
+    ['Dinner 2']
+  ]
+}
+The assistant confirmation became the modifier input; the Day 1 dinner changed, while the requested Day 2 dinner remained unchanged.

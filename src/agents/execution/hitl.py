@@ -37,6 +37,8 @@ def human_approval_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "plan": plan.model_dump(),
             "plan_id": plan_id,
             "plan_version": plan_version,
+            "evaluation": state.get("evaluation"),
+            "plan_quality": state.get("plan_quality"),
         }
     )
 

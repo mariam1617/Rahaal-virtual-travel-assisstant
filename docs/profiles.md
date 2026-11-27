@@ -9,6 +9,8 @@
 - `apply_extracted(user_id, extracted, current=None) -> UserPreferences`: Atomically persists updates for registered users via SQLite. For guests/unregistered users, applies pure `merge_extracted` in-memory without DB access.
 - `apply_extracted_with_changes(user_id, extracted, current=None) -> ApplyResult`: Same update contract, returning the resulting profile and a human-readable list of effective changes.
 - `forget(user_id, category, value) -> Optional[UserPreferences]`: Removes a registered user's matching preference; interest removal checks both liked and avoided interests, and an empty dietary list returns to `[NONE]`.
+- `get_insights(user_id)`: Lists a registered user's persisted preference insights.
+- `search_insights(user_id, query, top_k=3)`: Searches those insights using token overlap rather than hashed pseudo-embeddings.
 - `is_registered(user_id) -> bool`: Checks existence in the `users` table.
 - `guest_profile() -> UserPreferences`: Returns a fresh ephemeral `UserPreferences(user_id="guest", name="Guest")`.
 
@@ -16,6 +18,9 @@
 Long-term `PreferenceItem` values use `polarity="like"` or `"avoid"`. Interests move between `liked_interests` and `avoided_interests`; dietary, accessibility, and travel-habit values are added or removed; budget level is set only by a supported `like` item. Items scoped to `this_trip` are ignored by profile persistence and should instead be used by the current-trip modifier. Applying the same item repeatedly is idempotent.
 
 `merge_extracted` and `merge_extracted_with_changes` are pure functions. The latter returns `ApplyResult(profile, changes)` and includes effective legacy-field additions as well as item changes.
+
+### Persisted insights
+Registered users' insights are stored in SQLite's `user_insights` table, keyed by `(user_id, insight_type, key)`. An upsert updates the value, polarity, tags, evidence text, confidence, and `updated_at` while preserving `created_at`; removal and `forget` delete matching insight rows. The table stores no embeddings: searches rank token overlap among key, value, tags, and raw evidence.
 
 ### Guest Isolation Rule
 - Guests and anonymous users are never persisted to SQLite (`users` or `user_profiles`).

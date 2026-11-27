@@ -7,23 +7,32 @@ Demo sign-in: any of the DEMO_USERS usernames with the demo password
 variable). Replace `authenticate` with a real auth backend when ready.
 """
 
-import hmac
+#  import hmac
 import logging
 import os
+
+from dotenv import load_dotenv
+
+load_dotenv() 
 import re
 import uuid
 
 import streamlit as st
+
 from src.agents.execution.graph import execution_app
 from src.agents.feedback.graph import feedback_app
 from src.agents.planner.graph import planner_app
 from src.agents.supervisor.graph import create_supervisor_graph
 from src.agents.tourist_help.graph import tourist_help_app
-from src.state.schema import TripRequirements
-from src.services.auth import AuthService
+from src.history.ui import render_history_page
+from src.runner import _persist as _runner_persist
 from src.runner import owner_key_for, resume_target, resume_turn, run_turn
+from src.services.auth import AuthService
+from src.state.schema import TripRequirements
 
 logger = logging.getLogger("ra7al.ui")
+
+
 
 # ----------------------------------------------------------------------------
 # Constants
@@ -171,13 +180,24 @@ h1, h2, h3 { font-family:'Cinzel',Georgia,serif; color:var(--navy); letter-spaci
 .route-item b { font-size:13px; color:var(--navy); }
 .route-item span { display:block; font-size:12px; color:var(--muted); line-height:1.4; }
 
-[data-testid="stChatMessage"] { background:white; border:1px solid var(--line); border-radius:12px; padding:14px 16px; box-shadow:0 1px 6px rgba(18,38,58,.04); }
-[data-testid="stChatInput"] { border:2px solid var(--teal); border-radius:12px; background:white; }
+[data-testid="stChatMessageAvatarUser"],
+[data-testid="stChatMessageAvatarAssistant"],
+[data-testid="stChatMessageAvatarCustom"] { display:none !important; }
+
+[data-testid="stChatMessage"] { background:white; border:1px solid var(--line); border-radius:12px; padding:14px 16px; box-shadow:0 1px 6px rgba(18,38,58,.04); width:fit-content; max-width:78%; min-width:120px; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) { align-self:flex-start; margin-right:auto; border-bottom-left-radius:3px; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) { align-self:flex-end; margin-left:auto; background:var(--sand); border-color:var(--gold); border-bottom-right-radius:3px; }
+
+[data-testid="stChatMessage"],
+[data-testid="stChatMessage"] *,
+[data-stale="true"],
+.stale-element { opacity:1 !important; transition:none !important; }[data-testid="stChatInput"] { border:2px solid var(--teal); border-radius:12px; background:white; }
 .route-badge { display:inline-block; margin-top:10px; padding:3px 10px; border-radius:999px; background:var(--sand); border:1px solid var(--gold); color:var(--navy); font-size:12px; }
 .st-key-suggestions [data-testid="stBaseButton-secondary"] { height:auto; text-align:left; padding:14px 16px; white-space:normal; justify-content:flex-start; border-left:4px solid var(--gold); }
 .st-key-approval { border:1px solid var(--gold) !important; border-top:5px solid var(--gold) !important; border-radius:12px !important; background:white; }
 
 @media (max-width: 900px) {
+    [data-testid="stChatMessage"] { max-width:92%; }
   .dest-grid, .svc-grid, .step-grid { grid-template-columns:1fr 1fr; }
   .hero-title { font-size:34px; }
   .st-key-hero { padding:36px 24px 26px; }
@@ -210,6 +230,7 @@ def inject_css(signed_in):
 
 from langgraph.checkpoint.memory import MemorySaver
 
+
 @st.cache_resource
 def get_supervisor():
     return create_supervisor_graph(checkpointer=MemorySaver())
@@ -219,6 +240,30 @@ def get_supervisor():
 def get_auth_service():
     return AuthService()
 
+@st.cache_resource
+def setup_logging():
+  logger = logging.getLogger()  # Root logger
+  logger.setLevel(logging.INFO)
+  logger.setLevel(logging.DEBUG)  # Set to DEBUG for detailed logs
+
+  if not any(
+      isinstance(h, logging.FileHandler) and h.baseFilename.endswith("app.log")
+      for h in logger.handlers
+  ):
+    file_handler = logging.FileHandler("app.log", encoding="utf-8")
+    file_handler.setFormatter(
+        logging.Formatter(
+            "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+        )
+    )
+    logger.addHandler(file_handler)
+
+  return logger
+
+
+setup_logging()
+log = logging.getLogger(__name__)
+log.info("Streamlit app started")
 
 # ----------------------------------------------------------------------------
 # Helpers (unchanged agent-facing logic)
@@ -229,7 +274,7 @@ def extract_destination(text):
     for destination in destinations:
         if destination.lower() in text.lower():
             return destination
-    return "Cairo"
+    return None
 
 
 def format_itinerary(plan):
@@ -265,6 +310,7 @@ def format_itinerary(plan):
 
 def get_interrupt_payload(result):
     interrupts = result.get("__interrupt__", [])
+    log.debug(f"Interrupts: {interrupts}")
     if not interrupts:
         return None
     first = interrupts[0]
@@ -288,8 +334,11 @@ def initials(name):
 
 
 def dispatch_specialist(route, text, state):
+    log.info(f"Dispatching to route '{route}' with text: {text}")
     session_id = state.get("session_id") or st.session_state.get("session_id", "streamlit-default")
     graph_config = {"configurable": {"thread_id": f"{route}-{session_id}"}}
+
+    
 
     if route == "planner":
         day_match = re.search(r"\b(\d+)\s*(?:-| )*(?:day|days|night|nights)\b", text.lower())
@@ -379,6 +428,7 @@ def init_state():
         "pending_approval": None,
         "auth_user": None,
         "show_login": False,
+        "show_history": False,       
         "auth_error": None,
     }
     for key, value in defaults.items():
@@ -399,6 +449,7 @@ def close_login():
 def sign_out():
     st.session_state.auth_user = None
     st.session_state.show_login = False
+    st.session_state.show_history = False  
     st.session_state.auth_error = None
     st.session_state.messages = []
     st.session_state.route_history = []
@@ -409,6 +460,7 @@ def sign_out():
 def clear_conversation():
     st.session_state.messages = []
     st.session_state.route_history = []
+    st.session_state.show_history = False  
     st.session_state.pending_approval = None
 
 
@@ -448,7 +500,10 @@ def render_navbar(user):
                 )
         with right:
             if user:
-                info, button = st.columns([2.2, 1], vertical_alignment="center")
+                # 3 columns: [user chip] [history button] [sign out]
+                info, hist_btn, signout_btn = st.columns(
+                    [2.0, 1.0, 1.0], vertical_alignment="center"
+                )
                 with info:
                     html(
                         f"""
@@ -458,16 +513,28 @@ def render_navbar(user):
                         </div>
                         """
                     )
-                with button:
-                    st.button("Sign out", on_click=sign_out, use_container_width=True, key="nav_signout")
+                with hist_btn:
+                    st.button(
+                        "History",
+                        on_click=lambda: st.session_state.update(
+                            show_history=not st.session_state.show_history
+                        ),
+                        use_container_width=True,
+                        key="nav_history",
+                    )
+                with signout_btn:
+                    st.button(
+                        "Sign out",
+                        on_click=sign_out,
+                        use_container_width=True,
+                        key="nav_signout",
+                    )
             else:
                 c_in, c_up = st.columns([1, 1.2], vertical_alignment="center")
                 with c_in:
                     st.button("Sign in", on_click=open_login, use_container_width=True, key="nav_signin")
                 with c_up:
                     st.button("Sign up", type="primary", on_click=open_login, use_container_width=True, key="nav_signup")
-
-
 def render_footer():
     html('<div class="egypt-band"></div>')
     html(
@@ -541,7 +608,7 @@ def render_landing():
 
 def render_login():
     _, middle, _ = st.columns([1, 1.35, 1])
-    with middle:
+    with middle:  # noqa: SIM117
         with st.container(key="authcard"):
             tab_signin, tab_signup = st.tabs(["Sign In", "Sign Up (Register)"])
 
@@ -630,7 +697,7 @@ def render_sidebar(user):
             html(f'<div class="route-item"><b>{ROUTE_LABELS[key]}</b><span>{desc}</span></div>')
         st.divider()
         st.button("Clear conversation", on_click=clear_conversation, use_container_width=True, key="side_clear")
-
+    
 
 def render_approval_panel():
     pending = st.session_state.pending_approval
@@ -644,6 +711,13 @@ def render_approval_panel():
     with st.container(border=True, key="approval"):
         html('<div class="eyebrow" style="color:#A8841A">Action required</div>')
         st.markdown("## Review your itinerary")
+        eval_info = (pending.get("interrupt_payload") or {}).get("evaluation")
+        if isinstance(eval_info, dict):
+            grade = eval_info.get("grade", "Good")
+            score = eval_info.get("score")
+            rationale = eval_info.get("rationale", "")
+            score_text = f" ({score}/100)" if score is not None else ""
+            st.success(f"Plan Evaluation: {grade}{score_text} — {rationale}" if rationale else f"Plan Evaluation: {grade}{score_text}")
         st.markdown(format_itinerary(pending["plan"]))
         st.caption("Nothing is booked or charged unless you approve.")
         col_approve, col_reject, _ = st.columns([1.2, 1.2, 4])
@@ -682,7 +756,9 @@ def render_approval_panel():
         )
 
         resumed_interrupt = get_interrupt_payload(resumed)
+
         if resumed_interrupt:
+            # Still interrupted after exhausting retries (or user rejected – new plan needed)
             interrupt_plan = (
                 resumed_interrupt.get("plan")
                 if isinstance(resumed_interrupt, dict)
@@ -722,6 +798,8 @@ def render_approval_panel():
                     },
                     config={"configurable": {"thread_id": exec_thread_id}},
                 )
+                _runner_persist(owner_key, exec_result)
+                
                 response = (
                     exec_result.get("response")
                     or "Itinerary approved and booking/calendar execution completed."
@@ -776,26 +854,29 @@ def render_empty_state(user):
 
 
 def handle_prompt(prompt, user):
+    logger.debug(f"Handling prompt: {prompt}")
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
     state = {
-        "user_id": user["user_id"],
-        "session_id": st.session_state.session_id,
-        "curr_location": st.session_state.get("curr_location"),
-        "current_intent": "unclassified",
-    }
+    "user_id": user["user_id"],
+    "session_id": st.session_state.session_id,
+    "current_location": st.session_state.get("current_location"),
+    "raw_coordinates": st.session_state.get("raw_coordinates"),
+    "current_intent": "unclassified",
+}
 
     should_rerun_for_approval = False
     with st.chat_message("assistant"):
         route, confidence, final_state = "profiling", None, {}
         try:
             session_id = st.session_state.get("session_id", "default")
-            # Use a per-message thread_id so completed_steps from previous turns don't
-            # block re-routing to the same subgraph (e.g. two consecutive tourist_help queries).
-            turn_index = len(st.session_state.get("messages", []))
-            supervisor_config = {"configurable": {"thread_id": f"supervisor-{session_id}-{turn_index}"}}
+            # Generate a unique thread_id per supervisor turn so a new planning request
+            # never overwrites a prior pending approval's checkpoint in the same session.
+            import uuid as _uuid
+            supervisor_thread_id = f"supervisor-{session_id}-{_uuid.uuid4().hex[:8]}"
+            supervisor_config = {"configurable": {"thread_id": supervisor_thread_id}}
             with st.spinner("Ra7al is identifying the best specialist..."):
                 final_state = run_turn(
                     get_supervisor(),
@@ -815,8 +896,8 @@ def handle_prompt(prompt, user):
             supervisor_interrupt = get_interrupt_payload(final_state)
             if supervisor_interrupt and isinstance(supervisor_interrupt, dict) and supervisor_interrupt.get("type") == "plan_approval":
                 plan = supervisor_interrupt.get("plan")
-                plan_id = supervisor_interrupt.get("plan_id")
-                supervisor_thread_id = supervisor_config["configurable"]["thread_id"]
+                # plan_id = supervisor_interrupt.get("plan_id")
+                # supervisor_thread_id already set above from supervisor_config
                 st.session_state.pending_approval = {
                     "plan": plan,
                     "thread_id": supervisor_thread_id,
@@ -893,7 +974,13 @@ render_navbar(current_user)
 
 if current_user:
     render_sidebar(current_user)
-    render_workspace(current_user)
+    if st.session_state.get("show_history"):
+        render_history_page(current_user.get("user_id"))
+        if st.button("← Back to chat", key="back_from_history"):
+            st.session_state.show_history = False
+            st.rerun()
+    else:
+        render_workspace(current_user)
 elif st.session_state.show_login:
     render_login()
 else:

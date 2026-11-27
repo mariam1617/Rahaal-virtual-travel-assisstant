@@ -16,9 +16,9 @@ from langchain_core.messages import AIMessage, HumanMessage
 from src.rag.answer import (
     MAX_ANSWER_CHARS, answer_emergency_query, answer_tourist_query, llm_answer,
 )
-from src.rag.kb import KnowledgeBase, get_knowledge_base
-from src.rag.loader import MAX_CHUNK_CHARS, load_all_chunks, load_visa_rows
-from src.rag.scope import (
+from src.rag.tourist_rag.kb import KnowledgeBase, get_knowledge_base
+from src.rag.tourist_rag.loader import MAX_CHUNK_CHARS, load_all_chunks, load_visa_rows
+from src.rag.tourist_rag.scope import (
     COUNTRY_ALIASES, DEMONYMS, check_scope, extract_nationality,
 )
 

@@ -2,23 +2,22 @@
 Supervisor Request Routing Engine (Story 1.2 / Dev 4)
 Item 1: Supervisor Prompt Engineering & Intent Definition
 """
-#UPDATE 21/11: 
+# UPDATE 21/11:
 # Added SupervisorState as a TypedDict .
 # Added add_messages for LangGraph-managed message history.
 # Changed StateGraph(dict) to StateGraph(SupervisorState).
 # Removed manual message concatenation in the supervisor out-of-scope and profiling nodes.
 # Updated overall_state.py to use add_messages
 
-from typing import  Any, Dict
-from pydantic import  Field
-from langchain_core.messages import AIMessage,  HumanMessage, SystemMessage
-from src import state
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.graph import END
+
+from src.agents.supervisor.state import SupervisorDecision
 from src.state.app_state import AppState
-from src.agents.supervisor.state import SupervisorDecision, TargetSubgraph
 
 SupervisorState = AppState  # DEPRECATED alias
-
-
 
 
 SUPERVISOR_SYSTEM_PROMPT = """You are the Supervisor Router for "Ra7al" (رحال), an Egypt-exclusive AI Travel Concierge.
@@ -112,22 +111,44 @@ CONFIDENCE_THRESHOLD = float(os.getenv("ROUTER_CONFIDENCE_THRESHOLD", "0.65"))
 
 
 @lru_cache(maxsize=4)
-def _create_router_llm(gemini_key: Optional[str], openai_key: Optional[str], model_name: str):
+def _create_router_llm(
+    gemini_key: str | None,
+    openai_key: str | None,
+    groq_key: str | None,
+    model_name: str,
+):
+    logger.debug(f"Initializing router LLM with model: {model_name}")
     if gemini_key:
+        logger.debug("Using Google Gemini LLM for routing.")
         from langchain_google_genai import ChatGoogleGenerativeAI
+
         return ChatGoogleGenerativeAI(
             model=model_name,
             google_api_key=gemini_key,
             temperature=0.0,
         )
     if openai_key:
+        logger.debug("Using OpenAI LLM for routing.")
         from langchain_openai import ChatOpenAI
+
         return ChatOpenAI(
             model="gpt-4o-mini",
             api_key=openai_key,
             temperature=0.0,
         )
-    return None
+
+    elif groq_key:  # Newly added Groq branch
+        logger.debug("Using Groq LLM for routing.")
+        from langchain_groq import ChatGroq
+
+        return ChatGroq(
+            model="openai/gpt-oss-20b", 
+            api_key=groq_key, 
+            temperature=0.0)
+    raise ValueError(
+        "No LLM could be initialized. Please set one of the following "
+        "environment variables: GEMINI_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY."
+    )
 
 
 def get_router_llm():
@@ -137,126 +158,339 @@ def get_router_llm():
     """
     gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     openai_key = os.getenv("OPENAI_API_KEY")
+    groq_key = os.getenv("GROQ_API_KEY")
     model_name = os.getenv("DEFAULT_MODEL", DEFAULT_GEMINI_MODEL)
-    return _create_router_llm(gemini_key, openai_key, model_name)
+    logger.debug(
+        "ENV check: GEMINI=%r OPENAI=%r GROQ=%r", gemini_key, openai_key, groq_key
+    )
+    return _create_router_llm(gemini_key, openai_key, groq_key, model_name)
 
+
+# def heuristic_fallback_classifier(user_text: str) -> SupervisorDecision:
+#     """
+#     Deterministic backup classifier used if LLM API is unavailable or in offline testing.
+#     Guarantees robust routing under zero network connectivity.
+#     """
+#     # TODO (Problem 9): Substring keyword matching misfires.
+#     # Check all keyword lists and regex patterns to ensure whole-word boundaries (\b) are strictly used,
+#     # and that intent classification prevents collisions (e.g. "scam" should route advice queries to
+#     # advisories, not emergency; "eat" should not match substrings in other words).
+#     text = user_text.lower().strip()
+
+#     # 1. Geographic Exclusion (Non-Egypt destinations)
+#     non_egypt_keywords = [
+#         "paris",
+#         "dubai",
+#         "tokyo",
+#         "london",
+#         "rome",
+#         "new york",
+#         "bali",
+#         "turkey",
+#         "spain",
+#         "france",
+#         "italy",
+#         "greece",
+#         "japan",
+#         "morocco",
+#     ]
+#     for kw in non_egypt_keywords:
+#         if re.search(rf"\b{re.escape(kw)}\b", text):
+#             return SupervisorDecision(
+#                 target="out_of_scope",
+#                 confidence=1.0,
+#                 is_egypt_scoped=False,
+#                 reasoning=f"User requested '{kw}', which is outside Egypt.",
+#             )
+
+#     # 2. Feedback / Modifying plan
+#     feedback_keywords = [
+#         "change",
+#         "modify",
+#         "remove",
+#         "don't like",
+#         "update",
+#         "replace",
+#         "rating",
+#         "review",
+#     ]
+#     if any(re.search(rf"\b{re.escape(fw)}\b", text) for fw in feedback_keywords):
+#         return SupervisorDecision(
+#             target="feedback",
+#             confidence=0.85,
+#             is_egypt_scoped=True,
+#             reasoning="User requested changes to an active travel plan or provided feedback.",
+#         )
+
+#     # 3. Execution / Booking / Calendar
+#     # NOTE: "bus to" and "train to" are intentionally removed — those are information
+#     # queries, not bookings. Only explicit booking verbs trigger execution routing.
+#     booking_keywords = [
+#         "book",
+#         "reserve",
+#         "ticket",
+#         "calendar",
+#         "sync",
+#         "flight ticket",
+#         "gobus",
+#         "hotel",
+#     ]
+#     if any(re.search(rf"\b{re.escape(bw)}\b", text) for bw in booking_keywords):
+#         return SupervisorDecision(
+#             target="execution",
+#             confidence=0.90,
+#             is_egypt_scoped=True,
+#             reasoning="User explicitly requested booking or calendar synchronization.",
+#         )
+
+#     # 4. Tourist Help — factual traveler information (checked BEFORE planner to prevent
+#     #    intercity transport questions being misclassified as itinerary requests)
+#     help_keywords = [
+#         # Visa & entry
+#         "visa",
+#         "evisa",
+#         "e-visa",
+#         "passport",
+#         "immigration",
+#         "embassy",
+#         # Emergency & medical
+#         "emergency",
+#         "police",
+#         "ambulance",
+#         "hospital",
+#         "doctor",
+#         "clinic",
+#         "pharmacy",
+#         # Transport info (how to travel between cities — NOT booking)
+#         "transport",
+#         "transportation",
+#         "how to travel",
+#         "how can i travel",
+#         "how do i get",
+#         "how to get",
+#         "getting to",
+#         "getting from",
+#         "taxi",
+#         "taxis",
+#         "metro",
+#         "uber",
+#         "careem",
+#         "ferry",
+#         # Tipping & money
+#         "tipping",
+#         "tip",
+#         "baksheesh",
+#         # Safety
+#         "safety",
+#         "safe",
+#         "dangerous",
+#         "danger",
+#         "advisory",
+#         "advisories",
+#         "scam",
+#         "scams",
+#         "crime",
+#         # Cultural rules
+#         "dress code",
+#         "sim card",
+#         "currency",
+#         "alcohol",
+#         "photography",
+#         # Recommendations
+#         "recommend",
+#         "koshary",
+#         "near me",
+#         "nearby",
+#         "cafes",
+#         "restaurant",
+#     ]
+#     if any(re.search(rf"\b{re.escape(hw)}\b", text) for hw in help_keywords):
+#         return SupervisorDecision(
+#             target="tourist_help",
+#             confidence=0.88,
+#             is_egypt_scoped=True,
+#             reasoning="User requested factual tourist advice, visa information, transport options, emergency help, or nearby POIs.",
+#         )
+#     # Also catch multi-word transport patterns not covered by single-word keywords
+#     transport_patterns = [
+#         r"how\s+(?:can|do|could|would)\s+(?:i|we)\s+(?:travel|get|go|reach)",
+#         r"(?:travel|get)\s+from\s+\w+\s+to\s+\w+",
+#         r"(?:is\s+there\s+a?\s*|what\s+(?:are\s+the?\s*)?)?(?:bus|train|flight)\s+(?:from|between|to)",
+#         r"how\s+much\s+(?:to\s+tip|(?:does|is)\s+(?:it|that)\s+cost)",
+#     ]
+#     if any(re.search(p, text) for p in transport_patterns):
+#         return SupervisorDecision(
+#             target="tourist_help",
+#             confidence=0.87,
+#             is_egypt_scoped=True,
+#             reasoning="User asked about transport options or tipping — factual tourist information.",
+#         )
+
+#     # 5. Planner (New Itinerary Generation) — only explicit multi-day planning
+#     planner_keywords = ["itinerary", "day trip", "schedule", "budget for"]
+#     planner_patterns = [
+#         r"\b(?:plan|create|make|design|build)\s+(?:a\s+)?(?:\d+[-\s]day|my|a|the)\s+(?:trip|itinerary|tour|visit|schedule)",
+#         r"\b\d+\s+days?\s+in\s+\w+",
+#     ]
+#     if any(re.search(rf"\b{re.escape(pw)}\b", text) for pw in planner_keywords):
+#         return SupervisorDecision(
+#             target="planner",
+#             confidence=0.92,
+#             is_egypt_scoped=True,
+#             reasoning="User requested travel planning or multi-day itinerary generation for Egypt.",
+#         )
+#     if any(re.search(p, text) for p in planner_patterns):
+#         return SupervisorDecision(
+#             target="planner",
+#             confidence=0.90,
+#             is_egypt_scoped=True,
+#             reasoning="User requested a structured multi-day trip plan.",
+#         )
+
+#     # 6. Ambiguous / Short greeting -> Profiling
+#     return SupervisorDecision(
+#         target="profiling",
+#         confidence=0.50,
+#         is_egypt_scoped=True,
+#         reasoning="Ambiguous or introductory intent with insufficient details. Routing to profiling interviewer.",
+#     )
 
 def heuristic_fallback_classifier(user_text: str) -> SupervisorDecision:
     """
-    Deterministic backup classifier used if LLM API is unavailable or in offline testing.
-    Guarantees robust routing under zero network connectivity.
+    Deterministic backup classifier used if LLM API is unavailable.
+    Confidence is computed from evidence strength, not hardcoded.
     """
-    # TODO (Problem 9): Substring keyword matching misfires.
-    # Check all keyword lists and regex patterns to ensure whole-word boundaries (\b) are strictly used,
-    # and that intent classification prevents collisions (e.g. "scam" should route advice queries to
-    # advisories, not emergency; "eat" should not match substrings in other words).
     text = user_text.lower().strip()
-    
-    # 1. Geographic Exclusion (Non-Egypt destinations)
-    non_egypt_keywords = ["paris", "dubai", "tokyo", "london", "rome", "new york", "bali", "turkey", "spain", "france", "italy", "greece", "japan", "morocco"]
-    for kw in non_egypt_keywords:
-        if re.search(rf"\b{re.escape(kw)}\b", text):
-            return SupervisorDecision(
-                target="out_of_scope",
-                confidence=1.0,
-                is_egypt_scoped=False,
-                reasoning=f"User requested '{kw}', which is outside Egypt."
-            )
 
-    # 2. Feedback / Modifying plan
-    feedback_keywords = ["change", "modify", "remove", "don't like", "update", "replace", "rating", "review"]
-    if any(re.search(rf"\b{re.escape(fw)}\b", text) for fw in feedback_keywords):
+    if not text:
+        return SupervisorDecision(
+            target="profiling",
+            confidence=0.0,
+            is_egypt_scoped=True,
+            reasoning="Empty input.",
+        )
+
+    def _count_matches(keywords: list[str]) -> int:
+        """Number of distinct keywords that fire."""
+        return sum(
+            1 for kw in keywords
+            if re.search(rf"\b{re.escape(kw)}\b", text)
+        )
+
+    # 1. Geographic exclusion — binary, so confidence is high when matched
+    non_egypt_keywords = [
+        "paris", "dubai", "tokyo", "london", "rome", "new york", "bali",
+        "turkey", "spain", "france", "italy", "greece", "japan", "morocco",
+    ]
+    hits = [kw for kw in non_egypt_keywords if re.search(rf"\b{re.escape(kw)}\b", text)]
+    if hits:
+        # Multiple foreign city names → more confident it's a foreign query
+        confidence = min(0.95 + 0.05 * len(hits), 1.0)
+        return SupervisorDecision(
+            target="out_of_scope",
+            confidence=confidence,
+            is_egypt_scoped=False,
+            reasoning=f"User requested foreign destination(s): {', '.join(hits)}.",
+        )
+
+    # 2. Feedback / modifying plan
+    feedback_keywords = [
+        "change", "modify", "remove", "don't like", "update",
+        "replace", "rating", "review",
+    ]
+    feedback_hits = _count_matches(feedback_keywords)
+    if feedback_hits >= 1:
+        # Base 0.72, +0.07 per extra signal, cap at 0.92
+        confidence = min(0.72 + 0.07 * (feedback_hits - 1), 0.92)
         return SupervisorDecision(
             target="feedback",
-            confidence=0.85,
+            confidence=confidence,
             is_egypt_scoped=True,
-            reasoning="User requested changes to an active travel plan or provided feedback."
+            reasoning=f"Feedback signals matched: {feedback_hits}.",
         )
 
     # 3. Execution / Booking / Calendar
-    # NOTE: "bus to" and "train to" are intentionally removed — those are information
-    # queries, not bookings. Only explicit booking verbs trigger execution routing.
-    booking_keywords = ["book", "reserve", "ticket", "calendar", "sync", "flight ticket", "gobus", "hotel"]
-    if any(re.search(rf"\b{re.escape(bw)}\b", text) for bw in booking_keywords):
+    booking_keywords = [
+        "book", "reserve", "ticket", "calendar", "sync",
+        "flight ticket", "gobus", "hotel",
+    ]
+    booking_hits = _count_matches(booking_keywords)
+    if booking_hits >= 1:
+        confidence = min(0.78 + 0.06 * (booking_hits - 1), 0.95)
         return SupervisorDecision(
             target="execution",
-            confidence=0.90,
+            confidence=confidence,
             is_egypt_scoped=True,
-            reasoning="User explicitly requested booking or calendar synchronization."
+            reasoning=f"Explicit booking/calendar signals matched: {booking_hits}.",
         )
 
-    # 4. Tourist Help — factual traveler information (checked BEFORE planner to prevent
-    #    intercity transport questions being misclassified as itinerary requests)
+    # 4. Tourist Help
     help_keywords = [
-        # Visa & entry
         "visa", "evisa", "e-visa", "passport", "immigration", "embassy",
-        # Emergency & medical
         "emergency", "police", "ambulance", "hospital", "doctor", "clinic", "pharmacy",
-        # Transport info (how to travel between cities — NOT booking)
         "transport", "transportation", "how to travel", "how can i travel",
         "how do i get", "how to get", "getting to", "getting from",
         "taxi", "taxis", "metro", "uber", "careem", "ferry",
-        # Tipping & money
         "tipping", "tip", "baksheesh",
-        # Safety
         "safety", "safe", "dangerous", "danger", "advisory", "advisories",
         "scam", "scams", "crime",
-        # Cultural rules
         "dress code", "sim card", "currency", "alcohol", "photography",
-        # Recommendations
         "recommend", "koshary", "near me", "nearby", "cafes", "restaurant",
     ]
-    if any(re.search(rf"\b{re.escape(hw)}\b", text) for hw in help_keywords):
+    help_hits = _count_matches(help_keywords)
+    if help_hits >= 1:
+        confidence = min(0.72 + 0.05 * (help_hits - 1), 0.94)
         return SupervisorDecision(
             target="tourist_help",
-            confidence=0.88,
+            confidence=confidence,
             is_egypt_scoped=True,
-            reasoning="User requested factual tourist advice, visa information, transport options, emergency help, or nearby POIs."
+            reasoning=f"Tourist-help signals matched: {help_hits}.",
         )
-    # Also catch multi-word transport patterns not covered by single-word keywords
     transport_patterns = [
         r"how\s+(?:can|do|could|would)\s+(?:i|we)\s+(?:travel|get|go|reach)",
         r"(?:travel|get)\s+from\s+\w+\s+to\s+\w+",
         r"(?:is\s+there\s+a?\s*|what\s+(?:are\s+the?\s*)?)?(?:bus|train|flight)\s+(?:from|between|to)",
         r"how\s+much\s+(?:to\s+tip|(?:does|is)\s+(?:it|that)\s+cost)",
     ]
-    if any(re.search(p, text) for p in transport_patterns):
+    pattern_hits = sum(1 for p in transport_patterns if re.search(p, text))
+    if pattern_hits >= 1:
+        confidence = min(0.75 + 0.07 * (pattern_hits - 1), 0.93)
         return SupervisorDecision(
             target="tourist_help",
-            confidence=0.87,
+            confidence=confidence,
             is_egypt_scoped=True,
-            reasoning="User asked about transport options or tipping — factual tourist information."
+            reasoning=f"Transport-pattern signals matched: {pattern_hits}.",
         )
 
-    # 5. Planner (New Itinerary Generation) — only explicit multi-day planning
+    # 5. Planner
     planner_keywords = ["itinerary", "day trip", "schedule", "budget for"]
     planner_patterns = [
         r"\b(?:plan|create|make|design|build)\s+(?:a\s+)?(?:\d+[-\s]day|my|a|the)\s+(?:trip|itinerary|tour|visit|schedule)",
         r"\b\d+\s+days?\s+in\s+\w+",
     ]
-    if any(re.search(rf"\b{re.escape(pw)}\b", text) for pw in planner_keywords):
+    planner_hits = _count_matches(planner_keywords)
+    planner_pattern_hits = sum(1 for p in planner_patterns if re.search(p, text))
+    total_planner_signals = planner_hits + planner_pattern_hits
+    if total_planner_signals >= 1:
+        confidence = min(0.76 + 0.06 * (total_planner_signals - 1), 0.95)
         return SupervisorDecision(
             target="planner",
-            confidence=0.92,
+            confidence=confidence,
             is_egypt_scoped=True,
-            reasoning="User requested travel planning or multi-day itinerary generation for Egypt."
-        )
-    if any(re.search(p, text) for p in planner_patterns):
-        return SupervisorDecision(
-            target="planner",
-            confidence=0.90,
-            is_egypt_scoped=True,
-            reasoning="User requested a structured multi-day trip plan."
+            reasoning=f"Planner signals matched: {total_planner_signals}.",
         )
 
-    # 6. Ambiguous / Short greeting -> Profiling
+    # 6. Ambiguous
+    # Longer, more substantive messages are slightly more "informative"
+    # but still ambiguous if nothing matched.
+    word_count = len(text.split())
+    confidence = max(0.30, 0.50 - 0.01 * max(0, word_count - 5))
     return SupervisorDecision(
         target="profiling",
-        confidence=0.50,
+        confidence=confidence,
         is_egypt_scoped=True,
-        reasoning="Ambiguous or introductory intent with insufficient details. Routing to profiling interviewer."
+        reasoning=f"No strong signals; routed to profiling (words={word_count}).",
     )
-
 
 def _message_text(message: Any) -> str:
     if isinstance(message, tuple) and len(message) >= 2:
@@ -288,9 +522,11 @@ def _is_human_message(message: Any) -> bool:
         return True
     return _message_role(message).strip().lower() in {"human", "user"}
 
+
 SUBGRAPHS = {"planner", "tourist_help", "execution", "feedback"}
 
-def supervisor_router_node(state: AppState) -> Dict[str, Any]:
+
+def supervisor_router_node(state: AppState) -> dict[str, Any]:
     """
     Supervisor Router Node.
     Parses initial requests, maps them to primary subgraphs using structured output,
@@ -357,9 +593,8 @@ def supervisor_router_node(state: AppState) -> Dict[str, Any]:
     approval_status = state.get("approval_status")
 
     # Problem 7: Approved itinerary -> trigger execution subgraph instead of re-classifying planning prompt
-    if (
-        incoming_next_agent == "execution_pending"
-        or (prev_subgraph == "planner" and approval_status == "approved")
+    if incoming_next_agent == "execution_pending" or (
+        prev_subgraph == "planner" and approval_status == "approved"
     ):
         if "execution" in completed_steps:
             return {
@@ -384,7 +619,10 @@ def supervisor_router_node(state: AppState) -> Dict[str, Any]:
         }
 
     # Problem 7: Rejected itinerary -> finish cleanly without re-running planner
-    if incoming_next_agent == "human_approval_completed" and approval_status == "rejected":
+    if (
+        incoming_next_agent == "human_approval_completed"
+        and approval_status == "rejected"
+    ):
         return {
             "next_agent": "FINISH",
             "target_subgraph": "",
@@ -395,7 +633,7 @@ def supervisor_router_node(state: AppState) -> Dict[str, Any]:
             "confidence": 1.0,
             "is_egypt_scoped": state.get("is_egypt_scoped", True),
         }
-    
+
     decision: Optional[SupervisorDecision] = None
     router_llm = get_router_llm()
 
@@ -409,7 +647,9 @@ def supervisor_router_node(state: AppState) -> Dict[str, Any]:
             )
             decision = structured_llm.invoke(prompt_input)
         except Exception as exc:
-            logger.warning("Supervisor router LLM failed; using heuristic fallback: %s", exc)
+            logger.warning(
+                "Supervisor router LLM failed; using heuristic fallback: %s", exc
+            )
 
     if decision is None:
         decision = heuristic_fallback_classifier(user_prompt)
@@ -444,8 +684,6 @@ def supervisor_router_node(state: AppState) -> Dict[str, Any]:
 # =========================================================================
 
 
-
-
 def supervisor_conditional_edge(state: AppState) -> str:
     target = state.get("next_agent", "profiling")
     if target == "FINISH":
@@ -459,7 +697,7 @@ def supervisor_conditional_edge(state: AppState) -> str:
     return "profiling"
 
 
-def out_of_scope_responder_node(state: AppState) -> Dict[str, Any]:
+def out_of_scope_responder_node(state: AppState) -> dict[str, Any]:
     """
     Handles out-of-scope queries by returning a courteous refusal explaining
     Ra7al's Egypt-exclusive mission.
@@ -469,13 +707,6 @@ def out_of_scope_responder_node(state: AppState) -> Dict[str, Any]:
         "messages": [ai_msg],
         "response": OUT_OF_SCOPE_RESPONSE,
         "rejection_reason": state.get("intent", "Destination outside Egypt."),
-        "next_agent": "END",
-        "is_egypt_scoped": False
+        "next_agent": END,
+        "is_egypt_scoped": False,
     }
-
-
-
-
-
-
-

@@ -46,9 +46,9 @@ class TripRequirements(BaseModel):
     duration_days: Optional[int] = None
     start_date: Optional[str] = None
     end_date: Optional[str] = None
-    total_budget: Optional[float] = None
+    total_budget: float | None 
     companions_count: int = 1
-    current_location: Optional[Dict[str, float]] = None  # {"lat": 30.0444, "lng": 31.2357}
+    current_location: dict[str, float] | None = None  # {"lat": 30.0444, "lng": 31.2357}
 
 
 class ItineraryDay(BaseModel):
@@ -58,9 +58,9 @@ class ItineraryDay(BaseModel):
 
 
 class GeneratedPlan(BaseModel):
-    plan_id: Optional[str] = None
-    title: Optional[str] = None
-    days: List[ItineraryDay] = Field(default_factory=list)
+    plan_id: str | None = None
+    title: str | None = None
+    days: list[ItineraryDay] = Field(default_factory=list)
     status: str = "draft"  # draft, validated, approved, booked
 
 

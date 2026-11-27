@@ -100,8 +100,14 @@ def extract_coordinates(state: Dict[str, Any]) -> Optional[Tuple[float, float]]:
 
     # Handle dictionary representation
     if isinstance(candidate, dict):
-        lat = candidate.get("lat") or candidate.get("latitude")
-        lon = candidate.get("lon") or candidate.get("lng") or candidate.get("longitude")
+        lat = candidate.get("lat")
+        if lat is None:
+            lat = candidate.get("latitude")
+        lon = candidate.get("lon")
+        if lon is None:
+            lon = candidate.get("lng")
+        if lon is None:
+            lon = candidate.get("longitude")
         if lat is not None and lon is not None:
             try:
                 lat = float(lat)
@@ -124,6 +130,11 @@ def resolve_location_node(state: Dict[str, Any]) -> Dict[str, Any]:
         return state
     lat, lon = coords
     loc = reverse_geocode(lat=lat, lon=lon)
+    if loc.ok and loc.in_egypt is False:
+        result = {**state, "raw_coordinates": None}
+        result.pop("current_location", None)
+        result["location_details"] = loc.to_details(status="outside_egypt")
+        return result
     if not loc.ok:
         logger.warning("[LocationResolver] geocoding failed (%s) for (%s, %s)", loc.error, lat, lon)
         return {
