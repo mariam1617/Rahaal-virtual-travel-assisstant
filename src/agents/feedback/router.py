@@ -10,9 +10,9 @@ import os
 import re
 import importlib
 from typing import Dict, Any, Optional
-from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
-from src.state.schema import FeedbackClassification, FeedbackType
+from src.state.schema import FeedbackClassification
 
 
 FEEDBACK_ROUTER_SYSTEM_PROMPT = """You are the Feedback Router for "Ra7al" (رحال), the Egypt AI Travel Concierge.
@@ -36,8 +36,6 @@ Your mission is to classify user feedback or change requests into one of three p
 Output your decision strictly matching the FeedbackClassification schema.
 """
 
-# TODO (Problem 17): CONFIDENCE_THRESHOLD is defined here but never actually used in feedback_router_node.
-# Apply confidence gating: if decision.confidence < CONFIDENCE_THRESHOLD, route to fallback or ask clarifying question.
 CONFIDENCE_THRESHOLD = float(os.getenv("FEEDBACK_ROUTER_THRESHOLD", "0.65"))
 
 
@@ -175,26 +173,41 @@ def feedback_router_node(state: Dict[str, Any]) -> Dict[str, Any]:
             system_msg = SystemMessage(content=FEEDBACK_ROUTER_SYSTEM_PROMPT)
             user_msg = HumanMessage(content=f"User Feedback: {user_prompt}")
             decision = structured_llm.invoke([system_msg, user_msg])
-        except Exception as e:
+        except Exception:
             decision = heuristic_feedback_classifier(user_prompt)
     else:
         decision = heuristic_feedback_classifier(user_prompt)
 
-    # TODO (Problem 17): Enforce CONFIDENCE_THRESHOLD here. If decision.confidence < CONFIDENCE_THRESHOLD,
-    # route to feedback_fallback or profiling rather than blindly executing low-confidence decisions.
-    # Map decision to next_agent
-    if decision.feedback_type == "trip_adjustment":
-        next_agent = "itinerary_modifier"
-    elif decision.feedback_type in ["long_term_preference", "both"]:
-        next_agent = "insight_extractor"
-    else:
+    confidence = float(getattr(decision, "confidence", 0.0) or 0.0)
+    raw_type = getattr(decision, "feedback_type", "unknown")
+
+    if confidence < CONFIDENCE_THRESHOLD:
+        effective_feedback_type = "unknown"
         next_agent = "feedback_fallback"
+        reasoning = (
+            f"{decision.reasoning} "
+            f"[Confidence {confidence:.2f} < threshold {CONFIDENCE_THRESHOLD:.2f}; routed to fallback.]"
+        )
+    else:
+        effective_feedback_type = raw_type
+        reasoning = decision.reasoning
+        if raw_type == "trip_adjustment":
+            next_agent = "itinerary_modifier"
+        elif raw_type in ["long_term_preference", "both"]:
+            next_agent = "insight_extractor"
+        else:
+            effective_feedback_type = "unknown"
+            next_agent = "feedback_fallback"
+
+    classification_payload = decision.model_dump()
+    classification_payload["feedback_type"] = effective_feedback_type
+    classification_payload["reasoning"] = reasoning
 
     return {
-        "feedback_type": decision.feedback_type,
-        "feedback_confidence": decision.confidence,
-        "feedback_reasoning": decision.reasoning,
-        "feedback_classification": decision.model_dump(),
+        "feedback_type": effective_feedback_type,
+        "feedback_confidence": confidence,
+        "feedback_reasoning": reasoning,
+        "feedback_classification": classification_payload,
         "next_agent": next_agent
     }
 
@@ -203,6 +216,10 @@ def route_feedback(state: Dict[str, Any]) -> str:
     """
     LangGraph Conditional Edge router mapping feedback classification to downstream nodes.
     """
+    confidence = float(state.get("feedback_confidence", 0.0) or 0.0)
+    if confidence < CONFIDENCE_THRESHOLD:
+        return "feedback_fallback"
+
     fb_type = state.get("feedback_type", "unknown")
     if fb_type == "trip_adjustment":
         return "itinerary_modifier"
