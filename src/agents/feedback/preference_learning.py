@@ -310,11 +310,9 @@ def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
     Saves extracted insights persistently into the user's Long-Term Memory (LTM)
     profile store and updates active session state.
     """
-    from src.db.profile_store import ProfileStore
+    from src.services.profile_service import ProfileService
 
-    # TODO (Problem 13): All users share one profile because anonymous or unauthenticated users
-    # default to user_id = "test_user". Use session-scoped ephemeral profiles for guests or enforce auth.
-    user_id = state.get("user_id") or "test_user"
+    user_id = state.get("user_id")
 
     # Hydrate ExtractedPreferences object
     pending = state.get("pending_preferences")
@@ -329,7 +327,10 @@ def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
         extracted = extract_preference_insights(prompt)
 
     # Persistently update LTM profile store
-    updated_profile = ProfileStore.update_user_preferences(user_id, extracted)
+    result = ProfileService.default().apply_extracted_with_changes(
+        user_id, extracted, current=state.get("user_preferences")
+    )
+    updated_profile = result.profile
 
     # Highlight learned features for the user
     learned_items: List[str] = []
@@ -344,21 +345,30 @@ def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
     if extracted.accessibility_needs:
         learned_items.extend(extracted.accessibility_needs)
 
-    summary_phrase = ", ".join(learned_items) if learned_items else "preferences"
+    summary_phrase = "; ".join(result.changes) if result.changes else (
+        ", ".join(learned_items) if learned_items else "preferences"
+    )
 
     fb_type = state.get("feedback_type", "long_term_preference")
 
-    if fb_type == "both":
+    if not ProfileService.default().is_registered(user_id):
+        next_node = "itinerary_modifier" if fb_type == "both" else "feedback_completed"
+        confirm_msg = (
+            f" Noted your preference for **{summary_phrase}** for this session. "
+            f"Now updating your active itinerary..." if fb_type == "both" else
+            f" **Preferences Noted!** I've recorded your preference for **{summary_phrase}** for this session."
+        )
+    elif fb_type == "both":
         # Compound intent: preference saved, proceed to modify the itinerary
         next_node = "itinerary_modifier"
         confirm_msg = (
-            f"✅ Saved your preference for **{summary_phrase}** to your travel profile. "
+            f"Saved your preference for **{summary_phrase}** to your travel profile. "
             f"Now updating your active itinerary..."
         )
     else:
         next_node = "feedback_completed"
         confirm_msg = (
-            f"✅ **Profile Updated!** I've recorded your preference for **{summary_phrase}** "
+            f" **Profile Updated!** I've recorded your preference for **{summary_phrase}** "
             f"in your travel profile. Future itineraries and recommendations will automatically reflect this!"
         )
 
