@@ -539,7 +539,6 @@ def validate_plan_through_planner_loops(
         "is_executable": is_executable,
     }
 
-<<<<<<< HEAD
 
 def _extract_latest_user_prompt(state: Dict[str, Any]) -> str:
     """Safely extracts the most recent user message, ignoring intermediate AIMessages."""
@@ -559,13 +558,6 @@ def itinerary_modifier_node(state: Dict[str, Any]) -> Dict[str, Any]:
     LangGraph Node for Active Itinerary Modifier (Story 5.2):
     Parses modification from chat, updates current_plan, runs multi-constraint
     Planner validation/repair loops, and returns response to user.
-=======
-def itinerary_modifier_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    LangGraph Node for Active Itinerary Modifier (Story 5.2):
-    Parses modification from chat, updates the current_plan, executes
-    Planner validation loops, and outputs confirmation to user.
->>>>>>> fix/batch1-state
     """
     plan = state.get("current_plan")
     if not plan or not isinstance(plan, GeneratedPlan) or not plan.days:
@@ -575,7 +567,6 @@ def itinerary_modifier_node(state: Dict[str, Any]) -> Dict[str, Any]:
         )
         ai_msg = AIMessage(content=msg)
         return {
-<<<<<<< HEAD
             **state,
             "response": msg,
             "messages": state.get("messages", []) + [ai_msg],
@@ -608,22 +599,6 @@ def itinerary_modifier_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "next_agent": "feedback_completed",
         }
 
-=======
-            "response": msg,
-            "messages": [ai_msg],
-            "next_agent": "feedback_completed",
-        }
-
-    user_prompt = last_user_text(state)
-
-    # 1. Parse modification request
-    mod = parse_modification_request(user_prompt, plan)
-
-    # 2. Apply modification to plan
-    updated_plan, change_summary = apply_modification_to_plan(plan, mod)
-
-    # 3. Validate modified plan through Week 3/4 Planner validation loops
->>>>>>> fix/batch1-state
     reqs = state.get("trip_requirements")
     prefs = state.get("user_preferences")
     val_results = validate_plan_through_planner_loops(updated_plan, reqs, prefs)
@@ -631,10 +606,6 @@ def itinerary_modifier_node(state: Dict[str, Any]) -> Dict[str, Any]:
     validated_plan = val_results["validated_plan"]
     is_valid = val_results["is_executable"]
 
-<<<<<<< HEAD
-=======
-    # 4. Formulate response message
->>>>>>> fix/batch1-state
     if is_valid:
         confirmation = (
             f"✅ **Itinerary Updated Successfully!**\n\n"
@@ -655,10 +626,7 @@ def itinerary_modifier_node(state: Dict[str, Any]) -> Dict[str, Any]:
     ai_msg = AIMessage(content=confirmation)
 
     return {
-<<<<<<< HEAD
         **state,
-=======
->>>>>>> fix/batch1-state
         "current_plan": validated_plan,
         "is_constraint_valid": val_results["is_constraint_valid"],
         "constraint_errors": val_results["constraint_errors"],
@@ -671,10 +639,6 @@ def itinerary_modifier_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "is_executable": is_valid,
         "plan_modification": mod.model_dump(),
         "response": confirmation,
-<<<<<<< HEAD
         "messages": state.get("messages", []) + [ai_msg],
-=======
-        "messages": [ai_msg],
->>>>>>> fix/batch1-state
         "next_agent": "feedback_completed",
     }
