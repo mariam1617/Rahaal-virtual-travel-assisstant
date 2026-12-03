@@ -106,3 +106,6 @@ class PlanModification(BaseModel):
     replacement_category: Optional[str] = None
     estimated_cost_usd: Optional[float] = None
     notes: Optional[str] = None
+    needs_clarification: bool = False
+    clarification_question: Optional[str] = None
+
