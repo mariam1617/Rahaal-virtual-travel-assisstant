@@ -138,9 +138,15 @@ def _merge_legacy(p: UserPreferences, ex: ExtractedPreferences) -> ApplyResult:
     dietary = list(dict.fromkeys([*p.dietary, *ex.dietary]))
     if ex.dietary:
         dietary = [d for d in dietary if d != DietaryPreference.NONE]
+    item_values = {
+        _key(item.value) for item in ex.items if item.category == "interest"
+    }
+    legacy_interests = {
+        value for value in ex.interests if _key(value) not in item_values
+    }
     merged = p.model_copy(deep=True, update={
         "dietary": dietary,
-        "liked_interests": sorted(set(p.liked_interests) | set(ex.interests)),
+        "liked_interests": sorted(set(p.liked_interests) | legacy_interests),
         "budget_level": ex.budget_level or p.budget_level,
         "accessibility_needs": sorted(set(p.accessibility_needs or []) | set(ex.accessibility_needs)),
         "travel_habits": sorted(set(p.travel_habits) | set(ex.travel_habits)),
@@ -152,10 +158,10 @@ def _merge_legacy(p: UserPreferences, ex: ExtractedPreferences) -> ApplyResult:
         ("accessibility", before.accessibility_needs or [], merged.accessibility_needs or []),
         ("habit", before.travel_habits, merged.travel_habits),
     ):
-        old_set = set(old_values)
+        old_keys = {_key(value.value if isinstance(value, DietaryPreference) else value) for value in old_values}
         for value in new_values:
             display = value.value if isinstance(value, DietaryPreference) else value
-            if value not in old_set:
+            if _key(display) not in old_keys:
                 changes.append(f"{label}: {display}")
     if before.budget_level != merged.budget_level:
         changes.append(f"budget: {merged.budget_level}")
@@ -357,19 +363,10 @@ class ProfileService:
             return None
         try:
             insight_type = "interest" if category == "interest" else category
-            self._delete_insight_matches(user.user_id, insight_type, value)
+            self.insight_repo.delete(user.user_id, insight_type, _key(value))
         except Exception:
             logger.exception("Could not delete forgotten insight for user %s", user.user_id)
         return UserPreferences.model_validate(updated)
-
-    def _delete_insight_matches(self, user_id: str, insight_type: str, value: str) -> None:
-        normalized = _key(value)
-        candidates = {normalized, normalized.replace(" ", "_")}
-        if len(normalized) > 3 and not normalized.endswith("s") and not normalized.endswith("ss"):
-            plural = normalized + "s"
-            candidates.update({plural, plural.replace(" ", "_")})
-        for key in candidates:
-            self.insight_repo.delete(user_id, insight_type, key)
 
     def _persist_insights(self, user_id: str, extracted: ExtractedPreferences) -> None:
         for insight in extracted.insights:
@@ -393,7 +390,7 @@ class ProfileService:
             if item.polarity == "avoid" and item.category in {
                 "dietary", "accessibility", "travel_habit"
             }:
-                self._delete_insight_matches(user_id, item.category, value)
+                self.insight_repo.delete(user_id, item.category, key)
                 continue
             self.insight_repo.upsert(user_id, {
                 "insight_type": item.category,

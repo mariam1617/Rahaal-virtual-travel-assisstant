@@ -53,14 +53,14 @@ def validate_temporal(plan: GeneratedPlan) -> Tuple[bool, List[str]]:
                     f"Day {day.day_number} activity '{activity.get('name', 'unknown')}' "
                     "is missing opening_time or closing_time."
                 )
-            elif start < opening or end > closing:
+            elif start is not None and end is not None and (start < opening or end > closing):
                 errors.append(
                     f"Day {day.day_number} activity '{activity.get('name', 'unknown')}' "
                     "is scheduled outside its opening hours."
                 )
-            if previous_end is not None and start is not None and start < previous_end:
+            if previous_end is not None and start is not None and end is not None and start < previous_end:
                 errors.append(f"Day {day.day_number} contains overlapping activities.")
-            previous_end = end if end is not None else previous_end
+            previous_end = end if start is not None and end is not None else previous_end
     return not errors, errors
 
 

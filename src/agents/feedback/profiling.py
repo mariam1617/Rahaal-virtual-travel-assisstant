@@ -38,7 +38,8 @@ def extract_constraints_from_text(text: str) -> Dict[str, Any]:
     if day_match:
         extracted["duration_days"] = int(day_match.group(1))
     elif re.search(r"\bweekend\b", lower_text):
-        extracted["duration_days"] = 2
+        # A weekend is treated as a three-day trip.
+        extracted["duration_days"] = 3
     elif re.search(r"\bweek\b", lower_text):
         extracted["duration_days"] = 7
 
@@ -117,7 +118,7 @@ def update_session_preferences(state: Dict[str, Any], user_answers: Dict[str, An
 
     req_data.update(user_answers)
     
-    destination = req_data.get("destination") or ""# Default to "Egypt" if not provided
+    destination = req_data.get("destination") or ""
     
     updated_req = TripRequirements(
         destination=destination,
@@ -152,7 +153,7 @@ def profiling_check_node(state: Dict[str, Any]) -> Dict[str, Any]:
     extracted = extract_constraints_from_text(last_text) if last_text else {}
 
     # Merge extracted constraints into requirements
-    if extracted:
+    if extracted or current_reqs is None:
         state = update_session_preferences(state, extracted)
         current_reqs = state.get("trip_requirements")
 
@@ -200,5 +201,6 @@ def profiling_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
         **res,
         "messages": [ai_msg],
         "response": full_response,
-        "next_agent": "profiling"
+        "next_agent": "profiling_completed",
+        "profiling_handoff": not res.get("needs_profiling", True),
     }

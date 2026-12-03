@@ -4,7 +4,7 @@ FastAPI endpoint executing the compiled Tourist Help Subgraph synchronously.
 Module: src/api/tourist_help.py
 """
 
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Union
 from fastapi import APIRouter
 from pydantic import BaseModel
 

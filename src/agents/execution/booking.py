@@ -87,6 +87,7 @@ def search_booking_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
     bookings = []
     errors = []
+    retryable = True
     highest_attempts = 0
     force_failure = state.get("mock_booking_failure", False)
     failures_remaining = state.get("mock_booking_failures_remaining")
@@ -123,6 +124,8 @@ def search_booking_node(state: Dict[str, Any]) -> Dict[str, Any]:
             bookings.append(result)
         else:
             errors.append(result.get("error", "Booking failed"))
+            if result.get("retryable") is False:
+                retryable = False
 
     attempts = max(int(state.get("booking_attempts", 0)), highest_attempts)
     if not errors:
@@ -144,6 +147,7 @@ def search_booking_node(state: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "booking_status": "failed",
         "booking_attempts": attempts,
+        "booking_retryable": retryable,
         "bookings": bookings,
         "booking_errors": errors,
         "next_agent": "booking_retry",
@@ -170,6 +174,8 @@ def route_booking(state: Dict[str, Any]) -> str:
         return "confirmed"
     if state.get("booking_status") == "blocked":
         return "blocked"
+    if state.get("booking_retryable") is False:
+        return "fallback"
     if int(state.get("booking_attempts", 0)) < MAX_BOOKING_RETRIES:
         return "retry"
     return "fallback"

@@ -6,6 +6,10 @@ invalid emergency numbers, and ungrounded travel advisories.
 
 import os
 import re
+import logging
+logger = logging.getLogger(__name__)
+# if not logger.handlers:
+#     logging.basicConfig(level=logging.INFO)
 from typing import Dict, Any, Optional, List, Union
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
 
@@ -33,12 +37,14 @@ FOREIGN_EMERGENCY_REGEX = re.compile(r"|".join(FOREIGN_EMERGENCY_NUMBERS))
 # =========================================================================
 
 def get_verification_llm():
+    logger.debug("Entered get_verification_llm")
     """
     Instantiate chat model for structured output verification.
     Supports Google Gemini (via langchain-google-genai) and OpenAI.
     """
     gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     openai_key = os.getenv("OPENAI_API_KEY")
+    groq_key = os.getenv("GROQ_API_KEY")
     default_model = os.getenv("DEFAULT_MODEL", "gemini-2.5-flash")
 
     if gemini_key:
@@ -55,7 +61,19 @@ def get_verification_llm():
             api_key=openai_key,
             temperature=0.0
         )
-    return None
+       
+    elif groq_key:  # Newly added Groq branch
+            from langchain_groq import ChatGroq
+            return ChatGroq(
+                model="openai/gpt-oss-120b",  
+                api_key=groq_key,
+                temperature=0.0
+            )
+    raise ValueError(
+            "No LLM could be initialized. Please set one of the following "
+            "environment variables: GEMINI_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY."
+        )
+     
 
 
 # =========================================================================
@@ -63,12 +81,14 @@ def get_verification_llm():
 # =========================================================================
 
 def detect_foreign_emergency_numbers(text: str) -> List[str]:
+    logger.debug(f"detect_foreign_emergency_numbers called with text: {text[:100]}")
     """Scan candidate text for foreign emergency numbers (911, 999, 112)."""
     matches = FOREIGN_EMERGENCY_REGEX.findall(text)
     return list(set(matches))
 
 
 def extract_phone_numbers(text: str) -> List[str]:
+    logger.debug(f"extract_phone_numbers called with text length: {len(text)}")
     """Extract standard telephone numbers, hotlines, and short codes mentioned in text."""
     # Matches digits between 3 and 12 characters (short codes, hotlines, landlines, mobile numbers)
     candidates = re.findall(r"\b\d{3,12}\b", text)
@@ -273,7 +293,7 @@ def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
     #    and the refusal message is already set by the RAG node.
     if state.get("out_of_scope"):
         safe = state.get("candidate_response") or state.get("response") or DEFAULT_GENERAL_FALLBACK
-        from langchain_core.messages import AIMessage
+        # from langchain_core.messages import AIMessage
         return {
             "messages": [AIMessage(content=safe)],
             "response": safe,
@@ -321,6 +341,34 @@ def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
     if domain not in ("emergency", "advisories", "visa", "transit", "general"):
         domain = "general"
 
+    rag_status = state.get("rag_status", "unknown")
+    if rag_status in ("unknown", "error"):
+        if domain == "emergency":
+            safe_response = DEFAULT_EMERGENCY_FALLBACK
+        elif domain in ("visa", "advisories"):
+            safe_response = DEFAULT_ADVISORY_FALLBACK
+        else:
+            safe_response = DEFAULT_GENERAL_FALLBACK
+        result = VerificationResult(
+            is_grounded=False,
+            has_hallucination=False,
+            critical_entities_valid=False,
+            confidence_score=0.0,
+            reasoning="",
+            safe_response=safe_response,
+        )
+        return {
+            "messages": [("assistant", safe_response)],
+            "response": safe_response,
+            "verified_response": safe_response,
+            "is_verified": False,
+            "rag_status": rag_status,
+            "verification_result": result.model_dump(),
+            "retrieval_sources": state.get("retrieval_sources", []),
+            "errors": list(state.get("errors", [])),
+            "next_agent": "completed",
+        }
+
     # 5. Build input payload & execute verification
     input_payload = RAGInputContext(
         user_query=str(user_query),
@@ -341,7 +389,7 @@ def help_verification_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "response": result.safe_response,
         "verified_response": result.safe_response,
         "is_verified": result.is_grounded and not result.has_hallucination,
-        "rag_status": state.get("rag_status", "answered"),
+        "rag_status": state.get("rag_status", "unknown"),
         "verification_result": result.model_dump(),
         "retrieval_sources": state.get("retrieval_sources", []),
         "errors": errors,
