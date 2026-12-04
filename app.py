@@ -1281,9 +1281,9 @@ def handle_prompt(prompt, user, trip_requirements=None, display_text=None):
                 # Only call dispatch_specialist if supervisor returned nothing (None, not empty string)
                 if specialist_response is None:
                     specialist_response = dispatch_specialist(route, prompt, state)
-        except Exception:
+        except Exception as exc:
             logger.exception("Request failed")
-            specialist_response = "Sorry, something went wrong while handling that request. Please try again."
+            specialist_response = f"{type(exc).__name__}: {exc}Sorry, something went wrong while handling that request. Please try again."
 
         if isinstance(specialist_response, dict):
             response = specialist_response.get("text", "")
