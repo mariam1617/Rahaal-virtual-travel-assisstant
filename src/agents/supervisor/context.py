@@ -45,13 +45,17 @@ def hydrate_context_node(state: AppState) -> dict[str, Any]:
                 last_text = str(last.content)
 
         force_profiling = len(last_text.strip()) < 15  # only short/vague queries need profiling
-        return {
+        out: dict[str, Any] = {
             "context_loaded": False,
             "is_guest": True,
             "context_warning": f"No profile found for user '{user_id}'.",
             "needs_profiling": force_profiling,
             "next_agent": "profiling" if force_profiling else "",
         }
+        # Preserve session-level guest preferences passed in by caller (e.g. st.session_state)
+        if state.get("user_preferences") is not None:
+            out["user_preferences"] = state["user_preferences"]
+        return out
 
     return {
         "user_preferences": profile,

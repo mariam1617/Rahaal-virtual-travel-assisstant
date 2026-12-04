@@ -55,6 +55,7 @@ class ItineraryDay(BaseModel):
     day_number: int
     activities: List[Dict[str, Any]] = Field(default_factory=list)
     estimated_cost: float = 0.0
+    date: Optional[str] = None
 
 
 class GeneratedPlan(BaseModel):
@@ -62,6 +63,8 @@ class GeneratedPlan(BaseModel):
     title: str | None = None
     days: list[ItineraryDay] = Field(default_factory=list)
     status: str = "draft"  # draft, validated, approved, booked
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
 
 
 # --- 3. بيانات التغذية الراجعة والذاكرة طويلة المدى (Feedback & Learning) ---

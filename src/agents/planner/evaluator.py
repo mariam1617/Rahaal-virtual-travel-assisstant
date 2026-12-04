@@ -1,13 +1,13 @@
 """Final quality evaluation for the Planner Subgraph."""
 
-from typing import Any, Dict
+from typing import Any
 
 from langchain_core.messages import AIMessage
 
 from src.state.schema import GeneratedPlan
 
 
-def evaluate_plan(plan: GeneratedPlan, errors: list[str] | None = None) -> Dict[str, Any]:
+def evaluate_plan(plan: GeneratedPlan, errors: list[str] | None = None) -> dict[str, Any]:
     """Return a deterministic quality grade and rationale."""
     remaining_errors = errors or []
     score = 100 if not remaining_errors else max(0, 100 - len(remaining_errors) * 20)
@@ -48,8 +48,7 @@ def plan_evaluation_node(state: dict[str, Any]) -> dict[str, Any]:
         "next_agent": "human_approval" if is_executable else "evaluation_fallback",
     }
 
-
-def plan_evaluation_fallback_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def plan_evaluation_fallback_node(state: dict[str, Any]) -> dict[str, Any]:
     """Expose a best-effort plan with an explicit non-executable warning."""
     plan = state.get("current_plan")
     updated_plan = (
@@ -58,12 +57,18 @@ def plan_evaluation_fallback_node(state: Dict[str, Any]) -> Dict[str, Any]:
         else plan
     )
     response = (
-        "⚠️ **Plan Review Required**\n\n"
+        " **Plan Review Required**\n\n"
         "This is a best-effort itinerary. It is not approved for execution "
         "because the final quality evaluation was Poor."
     )
     return {
         "current_plan": updated_plan,
+        "plan_quality": "Poor",
+        "evaluation": {
+            "score": 0,
+            "grade": "Poor",
+            "rationale": "Final quality evaluation was Poor; plan requires review.",
+        },
         "is_executable": False,
         "response": response,
         "messages": [AIMessage(content=response)],

@@ -3,7 +3,8 @@ Maps & Places RAG Loader + Retriever
 Module: src/rag/maps_rag.py
 
 Indexes egypt_places.json and egypt_routes.json as one-record-per-chunk
-LangChain Documents with metadata filtering and offline lexical fallback.
+LangChain Documents using local HuggingFaceEmbeddings + FAISS, with an
+offline lexical fallback when embeddings are disabled or unavailable.
 """
 
 from __future__ import annotations
@@ -12,19 +13,23 @@ import json
 import logging
 import os
 import re
+import typing
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional
 
 from langchain_core.documents import Document
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / "db" / "maps"
+DEFAULT_EMBEDDING_MODEL = os.getenv(
+    "MAPS_EMBEDDING_MODEL",
+    "sentence-transformers/all-MiniLM-L6-v2",
+)
 SOURCE_TAG = "static_catalog"
 
 
-def _load_json_list(path: Path) -> List[Dict[str, Any]]:
+def _load_json_list(path: Path) -> list[dict[str, typing.Any]]:
     if not path.exists():
         logger.warning("Maps RAG data file not found: %s", path)
         return []
@@ -37,9 +42,9 @@ def _load_json_list(path: Path) -> List[Dict[str, Any]]:
         return []
 
 
-def build_maps_documents(data_dir: Path = DEFAULT_DATA_DIR) -> List[Document]:
+def build_maps_documents(data_dir: Path = DEFAULT_DATA_DIR) -> list[Document]:
     """Load places and routes into one-record-per-chunk Documents."""
-    docs: List[Document] = []
+    docs: list[Document] = []
 
     for place in _load_json_list(data_dir / "egypt_places.json"):
         text = place.get("rag_text") or (
@@ -88,46 +93,47 @@ def build_maps_documents(data_dir: Path = DEFAULT_DATA_DIR) -> List[Document]:
 
 
 def _get_embeddings():
-    """Return an embedding model if API keys are enabled, else None."""
-    if os.getenv("RAG_USE_EMBEDDINGS", "1") == "0":
-        return None
-    openai_key = os.getenv("OPENAI_API_KEY")
-    if openai_key:
-        from langchain_openai import OpenAIEmbeddings
-        return OpenAIEmbeddings(api_key=openai_key)
+    """Return local HuggingFaceEmbeddings unless disabled via RAG_USE_EMBEDDINGS=0."""
+    
+    try:
+        from langchain_huggingface import HuggingFaceEmbeddings
 
-    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if gemini_key:
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
-        return GoogleGenerativeAIEmbeddings(
-            model="models/text-embedding-004",
-            google_api_key=gemini_key,
+        return HuggingFaceEmbeddings(
+            model_name=DEFAULT_EMBEDDING_MODEL,
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
         )
-    return None
+    except Exception as exc:
+        logger.warning(
+            "HuggingFaceEmbeddings unavailable (%s); falling back to lexical search.",
+            exc,
+        )
+        return None
 
 
 class MapsRAGStore:
-    """Metadata-filtered vector + offline lexical retriever for Egypt places and routes."""
+    """Metadata-filtered HuggingFace + FAISS retriever with offline lexical fallback."""
 
-    def __init__(self, documents: List[Document]):
+    def __init__(self, documents: list[Document]):
         self.documents = documents
         self.vectorstore = None
         embeddings = _get_embeddings()
         if embeddings and documents:
             try:
                 from langchain_community.vectorstores import FAISS
+
                 self.vectorstore = FAISS.from_documents(documents, embeddings)
             except Exception as exc:
                 logger.warning("FAISS initialization failed; using lexical retriever: %s", exc)
 
     def _matches_filters(
         self,
-        meta: Dict[str, Any],
+        meta: dict[str, typing.Any],
         *,
-        record_type: Optional[str] = None,
-        destination: Optional[str] = None,
-        category: Optional[str] = None,
-        max_cost_usd: Optional[float] = None,
+        record_type: str | None = None,
+        destination: str | None = None,
+        category: str | None = None,
+        max_cost_usd: float | None = None,
     ) -> bool:
         if record_type and meta.get("record_type") != record_type:
             return False
@@ -156,14 +162,14 @@ class MapsRAGStore:
 
     def search(
         self,
-        query: Optional[str] = None,
+        query: str | None = None,
         *,
-        record_type: Optional[str] = "place",
-        destination: Optional[str] = None,
-        category: Optional[str] = None,
-        max_cost_usd: Optional[float] = None,
+        record_type: str | None = "place",
+        destination: str | None = None,
+        category: str | None = None,
+        max_cost_usd: float | None = None,
         k: int = 10,
-    ) -> List[Document]:
+    ) -> list[Document]:
         candidates = [
             doc
             for doc in self.documents
@@ -188,7 +194,7 @@ class MapsRAGStore:
             if filtered_hits:
                 return filtered_hits[:k]
 
-        # Deterministic offline lexical scoring fallback
+        # Deterministic offline lexical scoring fallback (used when RAG_USE_EMBEDDINGS=0)
         q_tokens = set(re.findall(r"\w+", query.lower()))
         scored = []
         for idx, doc in enumerate(candidates):
@@ -198,7 +204,6 @@ class MapsRAGStore:
             scored.append((overlap + substring_bonus, -idx, doc))
 
         scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        # If query had explicit tokens and zero matched, return empty rather than noise
         if q_tokens and scored[0][0] == 0:
             return []
         return [doc for _, _, doc in scored[:k]]

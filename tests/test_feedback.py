@@ -283,6 +283,23 @@ def test_apply_modification_remove_activity():
     assert updated_plan.days[0].estimated_cost == 23.0
 
 
+def test_apply_modification_preserves_itinerary_dates():
+    plan = _create_sample_test_plan()
+    dated_day = plan.days[0].model_copy(update={"date": "2026-12-01"})
+    plan = plan.model_copy(update={
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-02",
+        "days": [dated_day, *plan.days[1:]],
+    })
+    mod = parse_modification_request("Please remove Khan el-Khalili on day 1", plan)
+
+    updated_plan, _summary = apply_modification_to_plan(plan, mod)
+
+    assert updated_plan.start_date == "2026-12-01"
+    assert updated_plan.end_date == "2026-12-02"
+    assert updated_plan.days[0].date == "2026-12-01"
+
+
 def test_apply_modification_add_activity():
     """Tests inserting a new activity."""
     plan = _create_sample_test_plan()

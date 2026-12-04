@@ -9,7 +9,7 @@ import hashlib
 import math
 import os
 import re
-from typing import Any, Dict, List
+from typing import Any
 
 from langchain_core.messages import AIMessage
 
@@ -26,36 +26,44 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_EMBEDDING_MODEL = os.getenv(
+    "MAPS_EMBEDDING_MODEL",
+    "sentence-transformers/all-MiniLM-L6-v2",
+)
 EMBEDDING_DIM = 384
 
 
 @lru_cache(maxsize=1)
 def _get_gemini_embedder():
-    """Initializes and caches GoogleGenerativeAIEmbeddings if GOOGLE_API_KEY is available."""
-    if not os.getenv("GOOGLE_API_KEY"):
+    """Initializes and caches HuggingFaceEmbeddingsif API is available."""
+    if not os.getenv("GOOGLE_API_KEY") or os.getenv("GROQ_API_KEY"):
         return None
     try:
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
-        return GoogleGenerativeAIEmbeddings(model="models/text-embedding-004")
+          from langchain_huggingface import HuggingFaceEmbeddings
+          return HuggingFaceEmbeddings(
+              model_name=DEFAULT_EMBEDDING_MODEL,
+              model_kwargs={"device": "cpu"},
+              encode_kwargs={"normalize_embeddings": True},
+          )
     except Exception as e:
-        logger.warning(f"Could not initialize Gemini embeddings, falling back to hash vector: {e}")
+        logger.warning(f"Could not initialize huggingface embeddings in preference_learning, falling back to hash vector: {e}")
         return None
-def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
-    """
-    Computes a deterministic, unit-normalized semantic embedding vector.
-    Compatible with cosine similarity and vector store indexing without
-    requiring external network calls or heavy deep learning runtime overhead in test suites.
-    """
-    # TODO (Problem 14): The embeddings aren't semantic.
-    # compute_insight_embedding uses a hashed bag of n-grams (SHA-256 % dim), which lacks true semantic geometry;
-    # therefore synonyms like "vegan" and "plant-based" produce near-orthogonal vectors and never match.
-    # Replace with real text embedding models (e.g. text-embedding-004 or sentence-transformers) for production.
-    clean_text = text.lower().strip()
-    if not clean_text:
-        return [0.0] * dim
+# def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
+#     """
+#     Computes a deterministic, unit-normalized semantic embedding vector.
+#     Compatible with cosine similarity and vector store indexing without
+#     requiring external network calls or heavy deep learning runtime overhead in test suites.
+#     """
+#     # TODO (Problem 14): The embeddings aren't semantic.
+#     # compute_insight_embedding uses a hashed bag of n-grams (SHA-256 % dim), which lacks true semantic geometry;
+#     # therefore synonyms like "vegan" and "plant-based" produce near-orthogonal vectors and never match.
+#     # Replace with real text embedding models (e.g. text-embedding-004 or sentence-transformers) for production.
+#     clean_text = text.lower().strip()
+#     if not clean_text:
+#         return [0.0] * dim
 
 
-def _l2_normalize(vec: List[float]) -> List[float]:
+def _l2_normalize(vec: list[float]) -> list[float]:
     """L2 normalizes a vector to unit length for accurate cosine similarity."""
     norm = math.sqrt(sum(x * x for x in vec))
     if norm > 0:
@@ -63,7 +71,7 @@ def _l2_normalize(vec: List[float]) -> List[float]:
     return [0.0] * len(vec)
 
 
-def _fallback_hash_embedding(text: str, dim: int = EMBEDDING_DIM) -> List[float]:
+def _fallback_hash_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     """Fallback deterministic vector when offline or GOOGLE_API_KEY is not set."""
     vector = [0.0] * dim
     tokens = re.findall(r"\w+", text.lower().strip())
@@ -80,7 +88,7 @@ def _fallback_hash_embedding(text: str, dim: int = EMBEDDING_DIM) -> List[float]
     return _l2_normalize(vector)
 
 
-def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> List[float]:
+def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     """
     Computes a deterministic, unit-normalized semantic embedding vector using
     Gemini text-embedding-004 (sliced & L2-normalized to `dim`), with a deterministic
@@ -332,7 +340,7 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
     )
 
 
-def insight_extractor_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def insight_extractor_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     LangGraph Node for Insight Extractor Pipeline (Story 5.3):
     Distills user input text into structured tags, habits, and vector embeddings,
@@ -353,7 +361,7 @@ def insight_extractor_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def ltm_preference_update_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     LangGraph Node for Long-Term Preference Update (Story 5.3):
     Saves extracted insights persistently into the user's Long-Term Memory (LTM)
@@ -377,7 +385,7 @@ def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
     updated_profile = result.profile
 
     # Highlight learned features for the user
-    learned_items: List[str] = []
+    learned_items: list[str] = []
     if extracted.travel_habits:
         learned_items.extend(extracted.travel_habits)
     if extracted.dietary:

@@ -352,12 +352,12 @@ Planner Geographic Tools - Places Lookup & Travel Time Calculation (Story 3.1)
 Module: src/tools/maps.py
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from src.rag.maps_rag import get_maps_rag
 
 
-def _doc_to_place_dict(doc, fallback_destination: Optional[str] = None) -> Dict[str, Any]:
+def _doc_to_place_dict(doc, fallback_destination: str | None = None) -> dict[str, Any]:
     meta = doc.metadata
     place = {
         "id": meta.get("id"),
@@ -378,12 +378,12 @@ def _doc_to_place_dict(doc, fallback_destination: Optional[str] = None) -> Dict[
 
 
 def search_local_places(
-    query: Optional[str] = None,
+    query: str | None = None,
     destination: str = "Cairo",
-    category: Optional[str] = None,
+    category: str | None = None,
     limit: int = 10,
     allow_cairo_fallback: bool = False,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """
     Searches candidate places and activities in Egypt via the Maps RAG store
     filtered by destination and category.
@@ -418,7 +418,7 @@ def calculate_travel_time(
     origin: str,
     destination: str,
     mode: str = "driving",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Looks up benchmark travel time and distance from the Maps RAG store.
     Returns an explicit estimate flag when falling back to generic intra-city defaults.

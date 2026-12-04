@@ -1,5 +1,6 @@
 """Booking nodes for the Execution Subgraph."""
 
+from datetime import date, timedelta
 from typing import Any, Callable, Dict
 
 from src.state.schema import GeneratedPlan
@@ -48,15 +49,28 @@ def _booking_items(state: Dict[str, Any]) -> list[Dict[str, Any]]:
     if not isinstance(plan, GeneratedPlan):
         return []
 
+    requirements = state.get("trip_requirements")
+    start_date = getattr(requirements, "start_date", None)
+    if isinstance(requirements, dict):
+        start_date = requirements.get("start_date") or start_date
+    start_date = start_date or plan.start_date
+
     items: list[Dict[str, Any]] = []
     for day in plan.days:
+        day_date = day.date
+        if not day_date and start_date:
+            try:
+                day_start = date.fromisoformat(start_date)
+            except ValueError as exc:
+                raise ValueError("Trip start date must use the YYYY-MM-DD format.") from exc
+            day_date = (day_start + timedelta(days=day.day_number - 1)).isoformat()
         for activity in day.activities:
             name = activity.get("name")
             if name:
                 items.append({
                     "booking_type": activity.get("booking_type", "activity"),
                     "query": name,
-                    "date": activity.get("date") or getattr(plan, "start_date", None),
+                    "date": activity.get("date") or day_date,
                 })
     return items
 

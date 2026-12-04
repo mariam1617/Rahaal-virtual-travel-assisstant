@@ -49,7 +49,11 @@ def owner_key_for(user_id: str | None, session_id: str) -> str:
     return f"guest:{session_id}"
 
 
-def _persist(owner_key: str, result: dict[str, typing.Any]) -> None:
+def _persist(
+    owner_key: str,
+    result: dict[str, typing.Any],
+    fallback_requirements: typing.Any = None,
+) -> None:
     try:
         plan = result.get("current_plan")
         if plan is None:
@@ -60,9 +64,11 @@ def _persist(owner_key: str, result: dict[str, typing.Any]) -> None:
                     break
         if isinstance(plan, dict):
             plan = GeneratedPlan.model_validate(plan)
+        reqs = result.get("trip_requirements") or fallback_requirements
         if plan is not None:
-            PlanRepository().save_active(owner_key, plan, result.get("trip_requirements"))
-        record_if_approved(owner_key, result)           # never raises; registered users only
+            PlanRepository().save_active(owner_key, plan, reqs)
+        record_payload = result if result.get("trip_requirements") is not None or reqs is None else {**result, "trip_requirements": reqs}
+        record_if_approved(owner_key, record_payload)   # never raises; registered users only
     except Exception:
         logger.warning("Could not persist active plan", exc_info=True)
 
@@ -74,7 +80,7 @@ def run_turn(
     owner_key: str,
     config: dict[str, typing.Any],
     extra: dict[str, typing.Any] | None = None,
-    inject_requirements: bool = False,
+    inject_requirements: bool = True,
 ) -> dict[str, typing.Any]:
     early = rating_reply(owner_key, user_text)      # history/rating chat is answered here, graph skipped
     if early is not None:
@@ -91,12 +97,13 @@ def run_turn(
     if plan is not None:
         state["current_plan"] = plan
     if previously_profiling and conversation_requirements is not None:
-        state["trip_requirements"] = conversation_requirements
+        if "trip_requirements" not in (extra or {}):
+            state["trip_requirements"] = conversation_requirements
     elif inject_requirements and requirements is not None:
         if "trip_requirements" not in (extra or {}):
             state["trip_requirements"] = requirements
     result = graph.invoke(state, config)
-    _persist(owner_key, result)
+    _persist(owner_key, result, fallback_requirements=state.get("trip_requirements"))
     current_requirements = result.get("trip_requirements") or state.get("trip_requirements")
     if result.get("needs_profiling") is True and current_requirements is not None:
         try:
@@ -123,5 +130,6 @@ def resume_turn(
     config: typing.Dict[str, typing.Any],
 ) -> typing.Dict[str, typing.Any]:
     result = graph.invoke(Command(resume=resume_value), config)
-    _persist(owner_key, result)
+    _, stored_reqs = _get_plan_repository().load_active(owner_key)
+    _persist(owner_key, result, fallback_requirements=stored_reqs)
     return result

@@ -75,6 +75,7 @@ def render_history_page(user_id: str | None, service: HistoryService | None = No
     # --- Places ---------------------------------------------------------------
     for p in entry["places"]:
         key = f"{hid}_{p['day_number']}_{p['activity_idx']}"
+        category = p.get("category") or "activity"
         if p["rated"]:
             badge = _BADGE["rated"]
         elif p["ratable"]:
@@ -87,7 +88,7 @@ def render_history_page(user_id: str | None, service: HistoryService | None = No
         with st.expander(f"**Day {p['day_number']}** · {p['name']}  {badge}"):
             st.caption(
                 f"Day {p['day_number']} · {p['name']} · "
-                f"{p['category'].replace('_', ' ').title()}"
+                f"{str(category).replace('_', ' ').title()}"
             )
             if not p["ratable"]:
                 st.caption(
@@ -100,7 +101,7 @@ def render_history_page(user_id: str | None, service: HistoryService | None = No
             prev = (p["rating"] or {}).get("answers", {})
             with st.form(f"form_{key}"):
                 answers = {}
-                for q in questions_for(p["category"]):
+                for q in questions_for(category):
                     ids = [o["id"] for o in q["options"]]
                     lab = {o["id"]: o["label"] for o in q["options"]}
                     prev_val = prev.get(q["id"])

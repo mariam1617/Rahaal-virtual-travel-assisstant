@@ -97,7 +97,7 @@ class PlanRepository:
                 ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
                 ON CONFLICT(plan_id) DO UPDATE SET
                     plan_json = excluded.plan_json,
-                    requirements_json = excluded.requirements_json,
+                    requirements_json = COALESCE(excluded.requirements_json, plans.requirements_json),
                     version = excluded.version,
                     status = excluded.status,
                     is_active = 1,

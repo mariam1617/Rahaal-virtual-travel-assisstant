@@ -2,7 +2,7 @@
 Tools Package for Agents
 """
 
-from .maps import search_local_places, calculate_travel_time, EGYPT_PLACES_DATABASE
+from .maps import search_local_places, calculate_travel_time
 from .weather import get_weather_forecast
 from .booking_mock import (
     MockBookingAPI,
@@ -17,7 +17,6 @@ __all__ = [
     "search_local_places",
     "calculate_travel_time",
     "get_weather_forecast",
-    "EGYPT_PLACES_DATABASE",
     "MockBookingAPI",
     "search_booking",
     "search_flights",

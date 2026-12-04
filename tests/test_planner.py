@@ -8,7 +8,7 @@ import pytest
 from src.tools.maps import (
     search_local_places,
     calculate_travel_time,
-    EGYPT_PLACES_DATABASE,
+    
 )
 from src.tools.weather import get_weather_forecast
 
@@ -474,6 +474,114 @@ def test_repair_fallback_node():
     assert result["next_agent"] == "repair_fallback_completed"
     assert "Itinerary Constraint Notice" in result["response"]
     assert "Budget exceeded by $100.00 USD" in result["response"]
+
+
+def test_extract_constraints_word_duration_and_multi_city():
+    """Verify word-number durations and multi-city extraction."""
+    parsed = extract_constraints_from_text("Plan a five days trip to Luxor and Aswan for $700")
+    assert parsed["destination"] == "Luxor & Aswan"
+    assert parsed["destinations"] == ["Luxor", "Aswan"]
+    assert parsed["duration_days"] == 5
+    assert parsed["total_budget"] == 700.0
+
+
+def test_build_draft_itinerary_non_cairo_no_cairo_fallback(monkeypatch):
+    """Verify non-Cairo destinations never silently fall back to Cairo dining or places."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    req = TripRequirements(destination="Dahab", duration_days=4, total_budget=500.0)
+    plan = build_draft_itinerary(req)
+
+    assert len(plan.days) == 4
+    assert "Dahab" in plan.title
+    all_names = " ".join(act["name"] for d in plan.days for act in d.activities)
+    assert "Cairo" not in all_names
+    assert "Abou Tarek" not in all_names
+
+
+def test_build_draft_itinerary_multi_city_split(monkeypatch):
+    """Verify multi-city requests split days across all mentioned cities."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    req = TripRequirements(destination="Luxor & Aswan", duration_days=4, total_budget=600.0)
+    plan = build_draft_itinerary(req)
+
+    assert len(plan.days) == 4
+    all_names = " ".join(act["name"] for d in plan.days for act in d.activities)
+    assert any(k in all_names for k in ("Karnak", "Luxor", "Valley of the Kings"))
+    assert any(k in all_names for k in ("Philae", "Aswan", "Nubian", "1902", "Abu Simbel"))
+
+
+def test_repair_budget_violations_non_cairo_stays_local():
+    """Verify budget repair for non-Cairo trips uses destination-scoped alternatives."""
+    activities = [
+        {"name": "Dahab Expensive Dive", "cost_usd": 120.0, "transit_cost_usd": 5.0, "time_slot": "morning"}
+    ]
+    plan = GeneratedPlan(
+        plan_id="p_dahab_rep",
+        title="3-Day Authentic Journey in Dahab",
+        days=[ItineraryDay(day_number=1, activities=activities, estimated_cost=125.0)],
+    )
+    repaired = repair_budget_violations(plan, target_budget=60.0, overage=65.0, destination="Dahab")
+    rep_name = repaired.days[0].activities[0]["name"]
+    assert "Dahab" in rep_name
+    assert "Cairo" not in rep_name
+    assert "Abou Tarek" not in rep_name
+
+
+def test_extract_preference_terms_reads_dietary_and_avoided():
+    """Verify UserPreferences.dietary and avoided_interests are extracted and used in ranking."""
+    from src.agents.planner.draft_generator import (
+        _extract_avoided_terms,
+        _extract_preference_terms,
+        _rank_places_for_preferences,
+    )
+    from src.state.schema import DietaryPreference, UserPreferences
+
+    prefs = UserPreferences(
+        user_id="u_pref",
+        name="Tester",
+        dietary=[DietaryPreference.VEGETARIAN],
+        liked_interests=["historical"],
+        avoided_interests=["museum"],
+    )
+    liked = _extract_preference_terms(prefs)
+    avoided = _extract_avoided_terms(prefs)
+    assert "vegetarian" in liked
+    assert "historical" in liked
+    assert "museum" in avoided
+
+    places = [
+        {"name": "City Museum", "category": "museum", "description": "museum", "city": "Cairo"},
+        {"name": "Ancient Temple", "category": "historical", "description": "historical", "city": "Cairo"},
+    ]
+    ranked = _rank_places_for_preferences(places, liked, avoided)
+    assert ranked[0]["name"] == "Ancient Temple"
+
+
+def test_plan_repo_save_active_preserves_requirements_when_none(tmp_path):
+    """Verify save_active(..., requirements=None) does not wipe stored requirements_json."""
+    from src.db.repositories.plan_repo import PlanRepository
+
+    repo = PlanRepository(db_path=tmp_path / "plans.db")
+    plan = GeneratedPlan(plan_id="plan_keep_req", title="Luxor Trip", days=[ItineraryDay(day_number=1, activities=[], estimated_cost=0.0)])
+    reqs = TripRequirements(destination="Luxor", duration_days=4, total_budget=600.0)
+
+    repo.save_active("user:u1", plan, reqs)
+    repo.save_active("user:u1", plan.model_copy(update={"status": "approved"}), None)
+
+    loaded_plan, loaded_reqs = repo.load_active("user:u1")
+    assert loaded_plan is not None and loaded_plan.status == "approved"
+    assert loaded_reqs is not None and loaded_reqs.destination == "Luxor"
+    assert loaded_reqs.duration_days == 4
+
+
 
 
 

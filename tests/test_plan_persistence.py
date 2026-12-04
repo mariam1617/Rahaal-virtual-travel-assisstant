@@ -78,6 +78,35 @@ def test_plan_repository_roundtrip_upsert_and_corrupt_row(tmp_path):
     assert repo.load_active("user:a") == (None, None)
 
 
+def test_plan_repository_roundtrips_itinerary_dates(tmp_path):
+    repo = PlanRepository(str(tmp_path / "dated-plans.sqlite"))
+    plan = GeneratedPlan(
+        plan_id="dated-plan",
+        start_date="2026-12-01",
+        end_date="2026-12-02",
+        days=[
+            ItineraryDay(
+                day_number=1,
+                date="2026-12-01",
+                activities=[{"name": "Museum", "date": "2026-12-01"}],
+            )
+        ],
+    )
+    requirements = TripRequirements(
+        destination="Cairo",
+        duration_days=2,
+        start_date="2026-12-01",
+        end_date="2026-12-02",
+        total_budget=None,
+    )
+
+    repo.save_active("user:dated", plan, requirements)
+
+    loaded_plan, loaded_requirements = repo.load_active("user:dated")
+    assert loaded_plan == plan
+    assert loaded_requirements == requirements
+
+
 def test_plan_repository_isolates_owner_keys(tmp_path):
     repo = PlanRepository(str(tmp_path / "plans.sqlite"))
     repo.save_active("user:a", _plan("a", activity="A"))
