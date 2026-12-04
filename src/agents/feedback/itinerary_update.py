@@ -7,7 +7,7 @@ Module: src/agents/feedback/itinerary_update.py
 """
 
 import re
-from typing import  Any
+from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.state.schema import (
@@ -26,7 +26,10 @@ from src.agents.planner.temporal_validator import (
     validate_accessibility,
 )
 from src.agents.planner.evaluator import evaluate_plan
-from src.agents.planner.repairs import repair_budget_violations , repair_logistics_violations
+from src.agents.planner.repairs import (
+    repair_budget_violations,
+    repair_logistics_violations,
+)
 from src.utils.messages import last_user_text
 
 
@@ -44,7 +47,7 @@ CUISINE_REPLACEMENTS: dict[str, dict[str, Any]] = {
         "closing_time": "23:30",
         "travel_from_prev_mins": 15,
         "accessibility": ["wheelchair access", "elevator"],
-        "description": "Authentic wood-fired Italian pizzas, pasta, and Mediterranean dishes."
+        "description": "Authentic wood-fired Italian pizzas, pasta, and Mediterranean dishes.",
     },
     "seafood": {
         "name": "Fish Market Mediterranean Seafood",
@@ -58,7 +61,7 @@ CUISINE_REPLACEMENTS: dict[str, dict[str, Any]] = {
         "closing_time": "23:30",
         "travel_from_prev_mins": 20,
         "accessibility": ["wheelchair access"],
-        "description": "Fresh catch of the day with stunning waterfront views."
+        "description": "Fresh catch of the day with stunning waterfront views.",
     },
     "vegetarian": {
         "name": "Koshary Abou Tarek & Vegetarian Delights",
@@ -72,7 +75,7 @@ CUISINE_REPLACEMENTS: dict[str, dict[str, Any]] = {
         "closing_time": "23:00",
         "travel_from_prev_mins": 15,
         "accessibility": ["wheelchair access", "step-free"],
-        "description": "100% plant-based traditional Egyptian koshary and lentil specialties."
+        "description": "100% plant-based traditional Egyptian koshary and lentil specialties.",
     },
     "vegan": {
         "name": "Osana Vegan Wellness Cafe (Maadi)",
@@ -86,7 +89,7 @@ CUISINE_REPLACEMENTS: dict[str, dict[str, Any]] = {
         "closing_time": "22:00",
         "travel_from_prev_mins": 20,
         "accessibility": ["wheelchair access"],
-        "description": "Organic, whole-food plant-based bowls, fresh juices, and vegan desserts."
+        "description": "Organic, whole-food plant-based bowls, fresh juices, and vegan desserts.",
     },
     "traditional": {
         "name": "Farahat Traditional Egyptian Kitchen",
@@ -100,8 +103,8 @@ CUISINE_REPLACEMENTS: dict[str, dict[str, Any]] = {
         "closing_time": "01:00",
         "travel_from_prev_mins": 15,
         "accessibility": ["wheelchair access"],
-        "description": "Famous stuffed pigeon, grilled meats, and authentic Egyptian stews."
-    }
+        "description": "Famous stuffed pigeon, grilled meats, and authentic Egyptian stews.",
+    },
 }
 
 ATTRACTION_REPLACEMENTS: dict[str, dict[str, Any]] = {
@@ -116,7 +119,7 @@ ATTRACTION_REPLACEMENTS: dict[str, dict[str, Any]] = {
         "closing_time": "20:00",
         "travel_from_prev_mins": 15,
         "accessibility": ["step-free"],
-        "description": "Peaceful sailing tour on the Nile in a traditional wooden sailboat."
+        "description": "Peaceful sailing tour on the Nile in a traditional wooden sailboat.",
     },
     "museum": {
         "name": "Grand Egyptian Museum (GEM)",
@@ -129,13 +132,15 @@ ATTRACTION_REPLACEMENTS: dict[str, dict[str, Any]] = {
         "closing_time": "18:00",
         "travel_from_prev_mins": 20,
         "accessibility": ["wheelchair access", "elevator", "step-free"],
-        "description": "World-class museum featuring King Tutankhamun's complete treasures."
-    }
+        "description": "World-class museum featuring King Tutankhamun's complete treasures.",
+    },
 }
 from src.tools.maps import search_local_places
 
 
-def _infer_plan_destination(plan: GeneratedPlan | None, requirements: TripRequirements | None) -> str | None:
+def _infer_plan_destination(
+    plan: GeneratedPlan | None, requirements: TripRequirements | None
+) -> str | None:
     if requirements is not None:
         req_dest = (
             requirements.get("destination")
@@ -147,7 +152,17 @@ def _infer_plan_destination(plan: GeneratedPlan | None, requirements: TripRequir
 
     if plan and plan.title:
         title_lower = plan.title.lower()
-        for city in ["Cairo", "Giza", "Luxor", "Aswan", "Alexandria", "Hurghada", "Sharm El Sheikh", "Dahab", "Siwa"]:
+        for city in [
+            "Cairo",
+            "Giza",
+            "Luxor",
+            "Aswan",
+            "Alexandria",
+            "Hurghada",
+            "Sharm El Sheikh",
+            "Dahab",
+            "Siwa",
+        ]:
             if city.lower() in title_lower:
                 return city
     return None
@@ -179,7 +194,11 @@ def _resolve_replacement_candidate(
 
     category: str | None = None
     query: str | None = None
-    if matched_cuisine or modification.target_place_or_activity in {"dinner", "lunch", "breakfast"}:
+    if matched_cuisine or modification.target_place_or_activity in {
+        "dinner",
+        "lunch",
+        "breakfast",
+    }:
         category = "dining"
         query = matched_cuisine or modification.target_place_or_activity
     elif matched_attr:
@@ -236,6 +255,7 @@ def _resolve_replacement_candidate(
         return item
 
     return None
+
 
 def parse_modification_request(
     prompt: str,
@@ -307,7 +327,14 @@ def parse_modification_request(
     )
     if target_match_kw:
         extracted_target = target_match_kw.group(1).strip()
-        if extracted_target not in ["dinner", "lunch", "breakfast", "activity", "itinerary", "plan"]:
+        if extracted_target not in [
+            "dinner",
+            "lunch",
+            "breakfast",
+            "activity",
+            "itinerary",
+            "plan",
+        ]:
             target = extracted_target
 
     # Build a provisional PlanModification before resolving replacement candidates
@@ -330,7 +357,9 @@ def parse_modification_request(
     cost_usd: float | None = None
 
     if action in ("replace", "add"):
-        candidate = _resolve_replacement_candidate(prompt, provisional_mod, current_plan, requirements)
+        candidate = _resolve_replacement_candidate(
+            prompt, provisional_mod, current_plan, requirements
+        )
         if not candidate:
             return PlanModification(
                 action=action,
@@ -374,7 +403,9 @@ def _lookup_replacement_template(
     requirements: TripRequirements | None = None,
 ) -> dict[str, Any] | None:
     """Returns metadata dict for the chosen replacement (catalog or fallback template)."""
-    candidate = _resolve_replacement_candidate(prompt_text, modification, plan, requirements)
+    candidate = _resolve_replacement_candidate(
+        prompt_text, modification, plan, requirements
+    )
     if candidate:
         return candidate
     if modification.replacement_name:
@@ -399,15 +430,20 @@ def apply_modification_to_plan(
     """
     if modification.needs_clarification:
         return plan.model_copy(deep=True), (
-            modification.clarification_question or "Please clarify your requested modification."
+            modification.clarification_question
+            or "Please clarify your requested modification."
         )
 
     target_day = modification.day_number
     day_obj = next((d for d in plan.days if d.day_number == target_day), None)
     if not day_obj:
-        return plan.model_copy(deep=True), f"Day {target_day} was not found in the current itinerary."
+        return plan.model_copy(
+            deep=True
+        ), f"Day {target_day} was not found in the current itinerary."
 
-    template = _lookup_replacement_template(modification.notes or "", modification, plan, requirements)
+    template = _lookup_replacement_template(
+        modification.notes or "", modification, plan, requirements
+    )
     is_fallback = bool(template and template.get("is_fallback_template"))
     fallback_note = (
         " (fallback estimate — verify availability, hours, and pricing for your destination)"
@@ -505,7 +541,9 @@ def apply_modification_to_plan(
                 rep_cost = (
                     modification.estimated_cost_usd
                     if modification.estimated_cost_usd is not None
-                    else float(template.get("cost_usd", 0.0)) if template else 0.0
+                    else float(template.get("cost_usd", 0.0))
+                    if template
+                    else 0.0
                 )
                 new_act: dict[str, Any] = {
                     "time_slot": modification.time_slot or "afternoon",
@@ -548,7 +586,6 @@ def apply_modification_to_plan(
                 day_number=day.day_number,
                 activities=new_activities,
                 estimated_cost=round(day_cost, 2),
-                date=day.date,
             )
         )
 
@@ -557,8 +594,6 @@ def apply_modification_to_plan(
         title=plan.title or "Updated Egypt Itinerary",
         days=updated_days,
         status="modified",
-        start_date=plan.start_date,
-        end_date=plan.end_date,
     )
     return modified_plan, change_summary
 
@@ -589,7 +624,10 @@ def itinerary_modifier_node(state: dict[str, Any]) -> dict[str, Any]:
     mod = parse_modification_request(user_prompt, plan, requirements=reqs)
 
     if mod.needs_clarification:
-        question = mod.clarification_question or "Could you please clarify what you would like to change?"
+        question = (
+            mod.clarification_question
+            or "Could you please clarify what you would like to change?"
+        )
         ai_msg = AIMessage(content=question)
         return {
             **state,
@@ -599,12 +637,13 @@ def itinerary_modifier_node(state: dict[str, Any]) -> dict[str, Any]:
             "next_agent": "feedback_completed",
         }
 
-    updated_plan, change_summary = apply_modification_to_plan(plan, mod, requirements=reqs)
+    updated_plan, change_summary = apply_modification_to_plan(
+        plan, mod, requirements=reqs
+    )
 
-    if (
-        change_summary.startswith("Could not find a matching activity")
-        or change_summary.startswith("No verified replacement")
-    ):
+    if change_summary.startswith(
+        "Could not find a matching activity"
+    ) or change_summary.startswith("No verified replacement"):
         ai_msg = AIMessage(content=change_summary)
         return {
             **state,
@@ -657,10 +696,6 @@ def itinerary_modifier_node(state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-
-
-
-
 def _find_matching_activity_index(
     activities: list[dict[str, Any]],
     target: str | None,
@@ -690,7 +725,7 @@ def _apply_temporal_and_accessibility_repairs(
     without full itinerary regeneration.
     """
     rep_plan = plan.model_copy(deep=True)
-    needed_access:list[str] = []
+    needed_access: list[str] = []
     if isinstance(preferences, dict):
         needed_access = list(preferences.get("accessibility_needs") or [])
     elif preferences is not None:
@@ -735,10 +770,14 @@ def validate_plan_through_planner_loops(
     max_budget = getattr(requirements, "total_budget", None) or 99999.0
 
     for _ in range(max_repairs):
-        budget_valid, budget_err, total_cost, overage = validate_budget(working_plan, max_budget)
+        budget_valid, budget_err, total_cost, overage = validate_budget(
+            working_plan, max_budget
+        )
         logistics_valid, logistics_errs = validate_logistics(working_plan)
         temporal_valid, temporal_errs = validate_temporal(working_plan)
-        accessibility_valid, accessibility_errs = validate_accessibility(working_plan, preferences)
+        accessibility_valid, accessibility_errs = validate_accessibility(
+            working_plan, preferences
+        )
 
         has_budget_issue = (not budget_valid) and overage > 0
         has_logistics_issue = not logistics_valid
@@ -752,13 +791,19 @@ def validate_plan_through_planner_loops(
         if has_logistics_issue:
             working_plan = repair_logistics_violations(working_plan)
         if has_advanced_issue:
-            working_plan = _apply_temporal_and_accessibility_repairs(working_plan, preferences)
+            working_plan = _apply_temporal_and_accessibility_repairs(
+                working_plan, preferences
+            )
 
     # Final validation pass after repair attempts
-    budget_valid, budget_err, total_cost, overage = validate_budget(working_plan, max_budget)
+    budget_valid, budget_err, total_cost, overage = validate_budget(
+        working_plan, max_budget
+    )
     logistics_valid, logistics_errs = validate_logistics(working_plan)
     temporal_valid, temporal_errs = validate_temporal(working_plan)
-    accessibility_valid, accessibility_errs = validate_accessibility(working_plan, preferences)
+    accessibility_valid, accessibility_errs = validate_accessibility(
+        working_plan, preferences
+    )
 
     constraint_errors: list[str] = []
     if not budget_valid and budget_err:
@@ -806,4 +851,3 @@ def _extract_latest_user_prompt(state: dict[str, Any]) -> str:
         if hasattr(msg, "type") and msg.type == "human":
             return str(msg.content)
     return str(state.get("user_query", ""))
-
