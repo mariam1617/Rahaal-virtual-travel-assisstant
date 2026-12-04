@@ -16,6 +16,43 @@ PROFILING_GREETING_PROMPT = (
 )
 
 
+_DESTINATION_ALIASES: list[tuple[str, str]] = [
+    ("sharm el sheikh", "Sharm El Sheikh"),
+    ("sharm el-sheikh", "Sharm El Sheikh"),
+    ("saint catherine", "St. Catherine"),
+    ("st. catherine", "St. Catherine"),
+    ("st catherine", "St. Catherine"),
+    ("white desert", "White Desert"),
+    ("black desert", "Bahariya"),
+    ("ain sokhna", "Ain Sokhna"),
+    ("el sokhna", "Ain Sokhna"),
+    ("marsa alam", "Marsa Alam"),
+    ("el gouna", "El Gouna"),
+    ("alexandria", "Alexandria"),
+    ("hurghada", "Hurghada"),
+    ("nuweiba", "Nuweiba"),
+    ("bahariya", "Bahariya"),
+    ("fayoum", "Fayoum"),
+    ("faiyum", "Fayoum"),
+    ("red sea", "Red Sea"),
+    ("sharm", "Sharm El Sheikh"),
+    ("luxor", "Luxor"),
+    ("aswan", "Aswan"),
+    ("cairo", "Cairo"),
+    ("dahab", "Dahab"),
+    ("giza", "Giza"),
+    ("siwa", "Siwa"),
+    ("taba", "Taba"),
+]
+
+_WORD_NUMBERS: dict[str, int] = {
+    "one": 1, "two": 2, "couple": 2, "three": 3, "few": 3,
+    "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
+    "twelve": 12, "thirteen": 13, "fourteen": 14,
+}
+
+
 def extract_constraints_from_text(text: str) -> Dict[str, Any]:
     """
     Extracts travel planning constraints (destination, duration, budget) from natural language.
@@ -23,24 +60,38 @@ def extract_constraints_from_text(text: str) -> Dict[str, Any]:
     extracted: Dict[str, Any] = {}
     lower_text = text.lower().strip()
 
-    # 1. Destination Matching
-    destinations = [
-        "cairo", "giza", "luxor", "aswan", "alexandria",
-        "hurghada", "sharm el sheikh", "dahab", "siwa"
-    ]
-    for dest in destinations:
-        if dest in lower_text:
-            extracted["destination"] = dest.title()
-            break
+    # 1. Destination Matching (preserve appearance order; supports multi-city trips)
+    found: list[tuple[int, str]] = []
+    seen_canonical: set[str] = set()
+    for alias, canonical in _DESTINATION_ALIASES:
+        match = re.search(rf"\b{re.escape(alias)}\b", lower_text)
+        if match and canonical not in seen_canonical:
+            seen_canonical.add(canonical)
+            found.append((match.start(), canonical))
 
-# 2. Duration Matching
+    if found:
+        found.sort(key=lambda item: item[0])
+        ordered_dests = [name for _, name in found]
+        extracted["destinations"] = ordered_dests
+        extracted["destination"] = " & ".join(ordered_dests)
+
+    # 2. Duration Matching (digits, word numbers, weekend/week)
     day_match = re.search(r"\b(\d+)\s*(?:-| )*(?:day|days|night|nights)\b", lower_text)
     if day_match:
         extracted["duration_days"] = int(day_match.group(1))
-    elif re.search(r"\bweekend\b", lower_text):
-        extracted["duration_days"] = 2
-    elif re.search(r"\bweek\b", lower_text):
-        extracted["duration_days"] = 7
+    else:
+        word_pattern = "|".join(_WORD_NUMBERS.keys())
+        word_match = re.search(
+            rf"\b({word_pattern})(?:\s+of)?\s*(?:-| )*(?:day|days|night|nights)\b",
+            lower_text,
+        )
+        if word_match:
+            extracted["duration_days"] = _WORD_NUMBERS[word_match.group(1)]
+        elif re.search(r"\bweekend\b", lower_text):
+            # A weekend is treated as a three-day trip.
+            extracted["duration_days"] = 3
+        elif re.search(r"\bweek\b", lower_text):
+            extracted["duration_days"] = 7
 
     # 3. Budget Matching (e.g. "$500", "500 usd", "budget of 300")
     budget_match = re.search(r"(?:\$|usd\s*|budget\s*(?:of|is)?\s*\$?)\s*(\d+(?:,\d+)?(?:\.\d+)?)", lower_text)
@@ -56,7 +107,7 @@ def extract_constraints_from_text(text: str) -> Dict[str, Any]:
     return extracted
 
 
-def detect_missing_constraints(requirements: Optional[TripRequirements]) -> List[str]:
+def detect_missing_constraints(requirements: TripRequirements | None) -> list[str]:
     """
     Evaluates TripRequirements to identify critical missing constraints.
     Returns a list of missing field names: e.g. ['destination', 'duration', 'budget'].
@@ -64,7 +115,7 @@ def detect_missing_constraints(requirements: Optional[TripRequirements]) -> List
     if not requirements:
         return ["destination", "duration", "budget"]
 
-    missing: List[str] = []
+    missing: list[str] = []
     
     # Destination check
     if not requirements.destination or requirements.destination.strip().lower() in ["", "egypt"]:
@@ -83,7 +134,7 @@ def detect_missing_constraints(requirements: Optional[TripRequirements]) -> List
     return missing
 
 
-def ask_user_questions(missing_fields: List[str]) -> str:
+def ask_user_questions(missing_fields: list[str]) -> str:
     """
     Generates targeted, courteous clarifying questions based on missing constraints.
     """
@@ -103,7 +154,7 @@ def ask_user_questions(missing_fields: List[str]) -> str:
     )
 
 
-def update_session_preferences(state: Dict[str, Any], user_answers: Dict[str, Any]) -> Dict[str, Any]:
+def update_session_preferences(state: dict[str, Any], user_answers: dict[str, Any]) -> dict[str, Any]:
     """
     Hydrates or updates `trip_requirements` in state with provided user inputs.
     """
@@ -117,7 +168,7 @@ def update_session_preferences(state: Dict[str, Any], user_answers: Dict[str, An
 
     req_data.update(user_answers)
     
-    destination = req_data.get("destination") or ""# Default to "Egypt" if not provided
+    destination = req_data.get("destination") or ""
     
     updated_req = TripRequirements(
         destination=destination,
@@ -135,7 +186,7 @@ def update_session_preferences(state: Dict[str, Any], user_answers: Dict[str, An
     }
 
 
-def profiling_check_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def profiling_check_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     LangGraph Node: Checks if active planning constraints are fulfilled.
     If constraints are missing, extracts what it can from the last user message.
@@ -152,7 +203,7 @@ def profiling_check_node(state: Dict[str, Any]) -> Dict[str, Any]:
     extracted = extract_constraints_from_text(last_text) if last_text else {}
 
     # Merge extracted constraints into requirements
-    if extracted:
+    if extracted or current_reqs is None:
         state = update_session_preferences(state, extracted)
         current_reqs = state.get("trip_requirements")
 
@@ -162,23 +213,22 @@ def profiling_check_node(state: Dict[str, Any]) -> Dict[str, Any]:
         clarifying_question = ask_user_questions(missing)
         ai_msg = AIMessage(content=clarifying_question)
         return {
-            **state,
-            # "messages": state.get("messages", []) + [ai_msg],
+            "trip_requirements": current_reqs,
             "messages": [ai_msg],
             "response": clarifying_question,
             "missing_constraints": missing,
             "needs_profiling": True,
-            "next_agent": "profiling"
+            "next_agent": "profiling",
         }
 
     return {
-        **state,
+        "trip_requirements": current_reqs,
         "needs_profiling": False,
         "missing_constraints": [],
-        "next_agent": "draft_generator"
+        "next_agent": "draft_generator",
     }
 
-def profiling_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def profiling_agent_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     Interactive interview agent node.
     Greets user and triggers clarifying questions when information is incomplete.
@@ -189,7 +239,7 @@ def profiling_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
         return {
             **res,
             "next_agent": "draft_generator",
-            "target_subgraph": "planner"
+            "target_subgraph": "planner",
         }
 
     clarifying = res.get("response", "")
@@ -200,5 +250,6 @@ def profiling_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
         **res,
         "messages": [ai_msg],
         "response": full_response,
-        "next_agent": "profiling"
+        "next_agent": "profiling_completed",
+        "profiling_handoff": False,
     }

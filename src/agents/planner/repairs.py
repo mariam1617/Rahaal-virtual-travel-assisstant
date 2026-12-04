@@ -59,70 +59,144 @@ BUDGET_FRIENDLY_ALTERNATIVES = [
 ]
 
 
+def _infer_destination(plan: GeneratedPlan, destination: str | None = None) -> str:
+    if destination and destination.strip():
+        return destination.strip()
+    title = getattr(plan, "title", "") or ""
+    if " in " in title:
+        return title.split(" in ", 1)[1].strip() or "Cairo"
+    return "Cairo"
+
+
+def _alternatives_for_destination(destination: str) -> List[Dict[str, Any]]:
+    dest_lower = destination.lower()
+    if "cairo" in dest_lower or "giza" in dest_lower:
+        return BUDGET_FRIENDLY_ALTERNATIVES
+    slug = destination.lower().replace(" ", "_")[:12]
+    return [
+        {
+            "time_slot": "evening",
+            "place_id": f"{slug}_dining_rep",
+            "name": f"Authentic Local Street Food in {destination}",
+            "category": "dining",
+            "cost_usd": 5.0,
+            "duration_hours": 1.0,
+            "travel_from_prev_mins": 15,
+            "transit_cost_usd": 2.0,
+            "description": f"Affordable traditional Egyptian dining in {destination}.",
+        },
+        {
+            "time_slot": "afternoon",
+            "place_id": f"{slug}_bazaar_rep",
+            "name": f"{destination} Local Market & Bazaar Walk",
+            "category": "cultural",
+            "cost_usd": 0.0,
+            "duration_hours": 2.0,
+            "travel_from_prev_mins": 15,
+            "transit_cost_usd": 2.0,
+            "description": f"Free self-guided stroll through local markets in {destination}.",
+        },
+        {
+            "time_slot": "morning",
+            "place_id": f"{slug}_heritage_rep",
+            "name": f"{destination} Historic Quarter Walking Tour",
+            "category": "historical",
+            "cost_usd": 0.0,
+            "duration_hours": 2.0,
+            "travel_from_prev_mins": 15,
+            "transit_cost_usd": 2.5,
+            "description": f"Free exploration of heritage streets and architecture in {destination}.",
+        },
+        {
+            "time_slot": "evening",
+            "place_id": f"{slug}_promenade_rep",
+            "name": f"{destination} Waterfront & Corniche Stroll",
+            "category": "activity",
+            "cost_usd": 0.0,
+            "duration_hours": 1.5,
+            "travel_from_prev_mins": 10,
+            "transit_cost_usd": 1.5,
+            "description": f"Relaxing evening walk along the scenic promenade in {destination}.",
+        },
+    ]
+
+
 def repair_budget_violations(
     plan: GeneratedPlan,
     target_budget: float,
-    overage: float
+    overage: float,
+    destination: str | None = None,
 ) -> GeneratedPlan:
     """
-    Reduces total plan cost by replacing high-cost activities with authentic
-    lower-cost or free local alternatives until the overage is covered.
+    Reduces total plan cost on a copied plan by replacing high-cost activities
+    with lower-cost or free alternatives until the overage is addressed.
     """
+    working = plan.model_copy(deep=True)
+    resolved_dest = _infer_destination(working, destination)
+    alternatives = _alternatives_for_destination(resolved_dest)
     alt_idx = 0
     saved_so_far = 0.0
 
-    new_days: List[ItineraryDay] = []
-    for day in plan.days:
-        new_activities: List[Dict[str, Any]] = []
+    new_days: list[ItineraryDay] = []
+    for day in working.days:
+        new_activities: list[dict[str, Any]] = []
         day_cost = 0.0
 
         for act in day.activities:
-            cost = act.get("cost_usd", 0.0)
-            # If we still have overage and this activity is expensive (> $12), swap it
-            if saved_so_far < overage and cost >= 12.0 and alt_idx < len(BUDGET_FRIENDLY_ALTERNATIVES):
-                replacement = dict(BUDGET_FRIENDLY_ALTERNATIVES[alt_idx])
+            cost = float(act.get("cost_usd", 0.0) or 0.0)
+            if saved_so_far < overage and cost >= 12.0 and alt_idx < len(alternatives):
+                replacement = dict(alternatives[alt_idx])
                 replacement["time_slot"] = act.get("time_slot", "afternoon")
                 alt_idx += 1
 
-                savings = cost - replacement["cost_usd"]
+                savings = max(0.0, cost - float(replacement["cost_usd"]))
                 saved_so_far += savings
 
+                transit = float(replacement.get("transit_cost_usd", 2.0) or 0.0)
                 new_activities.append(replacement)
-                day_cost += (replacement["cost_usd"] + replacement.get("transit_cost_usd", 2.0))
+                day_cost += float(replacement["cost_usd"]) + transit
             else:
-                new_activities.append(act)
-                day_cost += (cost + act.get("transit_cost_usd", 3.0))
+                act_copy = dict(act)
+                transit = float(act_copy.get("transit_cost_usd", 0.0) or 0.0)
+                new_activities.append(act_copy)
+                day_cost += cost + transit
 
         new_days.append(ItineraryDay(
             day_number=day.day_number,
             activities=new_activities,
-            estimated_cost=round(day_cost, 2)
+            estimated_cost=round(day_cost, 2),
+            date=day.date,
         ))
 
-    plan.days = new_days
-    return plan
+    working.days = new_days
+    return working
 
 
 def repair_logistics_violations(plan: GeneratedPlan) -> GeneratedPlan:
     """
-    Resolves excessive transit times by capping intra-day transit estimates.
+    Resolves excessive transit times on a copied plan by capping intra-day transit estimates.
     """
-    for day in plan.days:
+    working = plan.model_copy(deep=True)
+    for day in working.days:
+        updated_acts: List[Dict[str, Any]] = []
         for act in day.activities:
-            # Cap extreme transit legs to realistic intra-district transfers (30 mins)
-            if act.get("travel_from_prev_mins", 0) > 60:
-                act["travel_from_prev_mins"] = 30
-                act["transit_cost_usd"] = 5.0
+            act_copy = dict(act)
+            if (act_copy.get("travel_from_prev_mins") or 0) > 60:
+                act_copy["travel_from_prev_mins"] = 30
+                act_copy["transit_cost_usd"] = 5.0
+            updated_acts.append(act_copy)
 
-        # Recalculate estimated day cost
+        day.activities = updated_acts
         day.estimated_cost = round(
-            sum(a.get("cost_usd", 0) + a.get("transit_cost_usd", 0) for a in day.activities),
-            2
+            sum(
+                float(a.get("cost_usd", 0.0) or 0.0) + float(a.get("transit_cost_usd", 0.0) or 0.0)
+                for a in day.activities
+            ),
+            2,
         )
-    return plan
+    return working
 
-
-def constraint_repair_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def constraint_repair_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     LangGraph Node for Story 3.2:
     Applies targeted budget and logistical repairs to `current_plan`,
@@ -137,11 +211,12 @@ def constraint_repair_node(state: Dict[str, Any]) -> Dict[str, Any]:
     reqs = state.get("trip_requirements")
     target_budget = getattr(reqs, "total_budget", 500.0) if reqs else 500.0
 
-    repair_notes: List[str] = []
+    repair_notes: list[str] = []
 
     # 1. Budget repair if needed
     if any("exceeds user budget" in e for e in errors) or overage > 0:
-        plan = repair_budget_violations(plan, target_budget, overage)
+        dest_hint = getattr(reqs, "destination", None) if reqs else None
+        plan = repair_budget_violations(plan, target_budget, overage, destination=dest_hint)
         repair_notes.append("Swapped higher-cost excursions for authentic free/budget cultural alternatives.")
 
     # 2. Logistics repair if needed
@@ -154,7 +229,7 @@ def constraint_repair_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
     new_total_cost = sum(d.estimated_cost for d in plan.days)
     message_content = (
-        f"🔧 **Constraint Repair (Attempt {attempts}/3)**:\n"
+        f" **Constraint Repair (Attempt {attempts}/3)**:\n"
         + "\n".join(f"• {note}" for note in repair_notes) + "\n"
         f"• New Estimated Total Cost: ${new_total_cost:.2f} USD\n"
         "Looping back for constraint re-validation..."
@@ -178,7 +253,7 @@ def repair_fallback_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """
     errors = state.get("constraint_errors", [])
     fallback_msg = (
-        "⚠️ **Itinerary Constraint Notice**:\n\n"
+        " **Itinerary Constraint Notice**:\n\n"
         "We generated a draft itinerary, but could not completely resolve all constraints after 3 optimization cycles:\n"
         + "\n".join(f"• {e}" for e in errors) + "\n\n"
         "We have provided our closest feasible itinerary. You may review it or adjust your budget/duration to refine."
@@ -193,7 +268,7 @@ def repair_fallback_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def advanced_repair_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def advanced_repair_node(state: dict[str, Any]) -> dict[str, Any]:
     """Apply targeted schedule and accessibility repairs without redrafting."""
     plan = state.get("current_plan")
     attempts = state.get("advanced_repair_attempts", 0) + 1
@@ -227,7 +302,7 @@ def advanced_repair_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def advanced_repair_fallback_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def advanced_repair_fallback_node(state: dict[str, Any]) -> dict[str, Any]:
     """Terminate advanced validation when targeted repairs are exhausted."""
     return {
         "is_advanced_valid": False,

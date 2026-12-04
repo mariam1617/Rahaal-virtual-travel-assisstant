@@ -71,6 +71,63 @@ def test_booking_node_confirms_after_approval():
     assert result["next_agent"] == "booking_confirmed"
 
 
+def test_booking_node_uses_each_itinerary_day_date():
+    plan = GeneratedPlan(
+        plan_id="dated-booking",
+        start_date="2026-12-01",
+        days=[
+            ItineraryDay(
+                day_number=1,
+                date="2026-12-01",
+                activities=[{"name": "Museum"}],
+            ),
+            ItineraryDay(
+                day_number=2,
+                date="2026-12-02",
+                activities=[{"name": "Temple"}],
+            ),
+        ],
+    )
+
+    result = search_booking_node({
+        "approval_status": "approved",
+        "booking_attempts": 0,
+        "current_plan": plan,
+        "trip_requirements": TripRequirements(destination="Cairo", total_budget=None),
+    })
+
+    assert [booking["date"] for booking in result["bookings"]] == [
+        "2026-12-01",
+        "2026-12-02",
+    ]
+
+
+def test_booking_node_derives_legacy_day_dates_from_trip_start():
+    plan = GeneratedPlan(
+        plan_id="legacy-dated-booking",
+        days=[
+            ItineraryDay(
+                day_number=2,
+                activities=[{"name": "Temple"}],
+            )
+        ],
+    )
+
+    result = search_booking_node({
+        "approval_status": "approved",
+        "booking_attempts": 0,
+        "current_plan": plan,
+        "trip_requirements": TripRequirements(
+            destination="Cairo",
+            start_date="2026-12-01",
+            end_date="2026-12-02",
+            total_budget=None,
+        ),
+    })
+
+    assert result["bookings"][0]["date"] == "2026-12-02"
+
+
 def test_booking_retries_three_times_then_fallback():
     plan = GeneratedPlan(
         plan_id="retry",
@@ -227,10 +284,10 @@ def test_confirmed_execution_graph_syncs_calendar():
         plan_id="calendar-e2e",
         days=[ItineraryDay(
             day_number=1,
+            date="2026-12-02",
             activities=[{
                 "name": "Grand Egyptian Museum",
                 "booking_type": "activity",
-                "date": "2026-12-01",
             }],
         )],
     )
@@ -239,7 +296,9 @@ def test_confirmed_execution_graph_syncs_calendar():
             "approval_status": "approved",
             "booking_attempts": 0,
             "current_plan": plan,
-            "trip_requirements": TripRequirements(destination="Cairo"),
+            "trip_requirements": TripRequirements(
+                destination="Cairo", total_budget=None
+            ),
         },
         config={"configurable": {"thread_id": "calendar-sync-e2e"}},
     )
@@ -247,3 +306,4 @@ def test_confirmed_execution_graph_syncs_calendar():
     assert result["booking_status"] == "confirmed"
     assert result["calendar_status"] == "synced"
     assert result["next_agent"] == "end_execution"
+    assert result["calendar_events"][0]["start"]["date"] == "2026-12-02"

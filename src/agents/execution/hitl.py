@@ -37,6 +37,8 @@ def human_approval_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "plan": plan.model_dump(),
             "plan_id": plan_id,
             "plan_version": plan_version,
+            "evaluation": state.get("evaluation"),
+            "plan_quality": state.get("plan_quality"),
         }
     )
 
@@ -57,7 +59,9 @@ def human_approval_node(state: Dict[str, Any]) -> Dict[str, Any]:
     )
 
     if approved:
+        approved_plan = plan.model_copy(update={"status": "approved"})
         return {
+            "current_plan": approved_plan,
             "approval_status": "approved",
             "approval_required": False,
             "response": "Your itinerary was approved and is ready for execution.",

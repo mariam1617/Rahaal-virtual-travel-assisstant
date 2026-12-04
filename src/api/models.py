@@ -1,7 +1,8 @@
 
+from datetime import date
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class PlannerRequest(BaseModel):
@@ -9,6 +10,19 @@ class PlannerRequest(BaseModel):
     duration_days: int = Field(default=3, ge=1, le=14)
     total_budget: float = Field(default=500.0, gt=0)
     accessibility_needs: List[str] = Field(default_factory=list)
+    start_date: date | None = None
+    end_date: date | None = None
+
+    @model_validator(mode="after")
+    def validate_date_range(self) -> "PlannerRequest":
+        if (self.start_date is None) != (self.end_date is None):
+            raise ValueError("Both start_date and end_date are required.")
+        if self.start_date and self.end_date:
+            if self.end_date < self.start_date:
+                raise ValueError("end_date must be on or after start_date.")
+            if (self.end_date - self.start_date).days + 1 > 14:
+                raise ValueError("Trips are limited to 14 days.")
+        return self
 
 
 class PlannerResponse(BaseModel):

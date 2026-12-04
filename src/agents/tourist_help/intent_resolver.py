@@ -100,8 +100,14 @@ def extract_coordinates(state: Dict[str, Any]) -> Optional[Tuple[float, float]]:
 
     # Handle dictionary representation
     if isinstance(candidate, dict):
-        lat = candidate.get("lat") or candidate.get("latitude")
-        lon = candidate.get("lon") or candidate.get("lng") or candidate.get("longitude")
+        lat = candidate.get("lat")
+        if lat is None:
+            lat = candidate.get("latitude")
+        lon = candidate.get("lon")
+        if lon is None:
+            lon = candidate.get("lng")
+        if lon is None:
+            lon = candidate.get("longitude")
         if lat is not None and lon is not None:
             try:
                 lat = float(lat)
@@ -117,33 +123,31 @@ def extract_coordinates(state: Dict[str, Any]) -> Optional[Tuple[float, float]]:
 def resolve_location_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """
     LangGraph node for Story 2.1 Coordinate Resolution.
-    Converts incoming raw coordinates into a human-readable location address
-    before any downstream agent (Help Agent, Planner Agent, etc.) inspects the state.
-
-    Overwrites raw coordinates with the formatted `current_location` string.
+    Converts incoming raw coordinates into a short structured location for downstream agents.
     """
     coords = extract_coordinates(state)
-
     if coords is None:
-        return {}
-
+        return state
     lat, lon = coords
-    location_response = reverse_geocode(lat=lat, lon=lon)
-
-    if location_response.error:
-        logger.warning(
-            f"[LocationResolver] Geocoding error for ({lat}, {lon}): {location_response.error}"
-        )
-
+    loc = reverse_geocode(lat=lat, lon=lon)
+    if loc.ok and loc.in_egypt is False:
+        result = {**state, "raw_coordinates": None}
+        result.pop("current_location", None)
+        result["location_details"] = loc.to_details(status="outside_egypt")
+        return result
+    if not loc.ok:
+        logger.warning("[LocationResolver] geocoding failed (%s) for (%s, %s)", loc.error, lat, lon)
+        return {
+            **state,
+            "location_details": loc.to_details(
+                status="unavailable", stale=bool(state.get("current_location"))
+            ),
+        }
     return {
-        "current_location": location_response.formatted_address,
+        **state,
+        "current_location": loc.label or loc.formatted_address,
         "raw_coordinates": None,
-        "location_details": {
-            "city": location_response.city,
-            "country": location_response.country,
-            "formatted_address": location_response.formatted_address,
-            "error": location_response.error,
-        },
+        "location_details": loc.to_details(status="ok"),
     }
 
 # =========================================================================

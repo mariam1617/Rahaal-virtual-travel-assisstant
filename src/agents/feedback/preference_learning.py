@@ -9,38 +9,61 @@ import hashlib
 import math
 import os
 import re
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from langchain_core.messages import AIMessage
 
 from src.state.schema import (
     DietaryPreference,
-    UserInsight,
     ExtractedPreferences,
+    PreferenceItem,
+    UserInsight,
 )
-
+from src.utils.messages import last_user_text
 
 from functools import lru_cache
 import logging
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_EMBEDDING_MODEL = os.getenv(
+    "MAPS_EMBEDDING_MODEL",
+    "sentence-transformers/all-MiniLM-L6-v2",
+)
 EMBEDDING_DIM = 384
 
 
 @lru_cache(maxsize=1)
 def _get_gemini_embedder():
-    """Initializes and caches GoogleGenerativeAIEmbeddings if GOOGLE_API_KEY is available."""
-    if not os.getenv("GOOGLE_API_KEY"):
+    """Initializes and caches HuggingFaceEmbeddingsif API is available."""
+    if not os.getenv("GOOGLE_API_KEY") or os.getenv("GROQ_API_KEY"):
         return None
     try:
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
-        return GoogleGenerativeAIEmbeddings(model="models/text-embedding-004")
+          from langchain_huggingface import HuggingFaceEmbeddings
+          return HuggingFaceEmbeddings(
+              model_name=DEFAULT_EMBEDDING_MODEL,
+              model_kwargs={"device": "cpu"},
+              encode_kwargs={"normalize_embeddings": True},
+          )
     except Exception as e:
-        logger.warning(f"Could not initialize Gemini embeddings, falling back to hash vector: {e}")
+        logger.warning(f"Could not initialize huggingface embeddings in preference_learning, falling back to hash vector: {e}")
         return None
+# def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
+#     """
+#     Computes a deterministic, unit-normalized semantic embedding vector.
+#     Compatible with cosine similarity and vector store indexing without
+#     requiring external network calls or heavy deep learning runtime overhead in test suites.
+#     """
+#     # TODO (Problem 14): The embeddings aren't semantic.
+#     # compute_insight_embedding uses a hashed bag of n-grams (SHA-256 % dim), which lacks true semantic geometry;
+#     # therefore synonyms like "vegan" and "plant-based" produce near-orthogonal vectors and never match.
+#     # Replace with real text embedding models (e.g. text-embedding-004 or sentence-transformers) for production.
+#     clean_text = text.lower().strip()
+#     if not clean_text:
+#         return [0.0] * dim
 
 
-def _l2_normalize(vec: List[float]) -> List[float]:
+def _l2_normalize(vec: list[float]) -> list[float]:
     """L2 normalizes a vector to unit length for accurate cosine similarity."""
     norm = math.sqrt(sum(x * x for x in vec))
     if norm > 0:
@@ -48,7 +71,7 @@ def _l2_normalize(vec: List[float]) -> List[float]:
     return [0.0] * len(vec)
 
 
-def _fallback_hash_embedding(text: str, dim: int = EMBEDDING_DIM) -> List[float]:
+def _fallback_hash_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     """Fallback deterministic vector when offline or GOOGLE_API_KEY is not set."""
     vector = [0.0] * dim
     tokens = re.findall(r"\w+", text.lower().strip())
@@ -65,7 +88,7 @@ def _fallback_hash_embedding(text: str, dim: int = EMBEDDING_DIM) -> List[float]
     return _l2_normalize(vector)
 
 
-def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> List[float]:
+def compute_insight_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     """
     Computes a deterministic, unit-normalized semantic embedding vector using
     Gemini text-embedding-004 (sliced & L2-normalized to `dim`), with a deterministic
@@ -94,12 +117,13 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
     budget tiers, and vector embeddings.
     """
     lower = text.lower().strip()
-    insights: List[UserInsight] = []
-    dietary_list: List[DietaryPreference] = []
-    interests_list: List[str] = []
-    budget_level: Optional[str] = None
-    accessibility_list: List[str] = []
-    habits_list: List[str] = []
+    insights: list[UserInsight] = []
+    items: list[PreferenceItem] = []
+    dietary_list: list[DietaryPreference] = []
+    interests_list: list[str] = []
+    budget_level: str | None = None
+    accessibility_list: list[str] = []
+    habits_list: list[str] = []
 
     # 1. Dietary Preference Extraction
     if re.search(r"\bvegan\b", lower):
@@ -212,11 +236,6 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         ))
 
     # 4. Interests & Activity Passions
-    # TODO (Problem 12): Preferences can be saved backwards.
-    # Input like "I don't like museums, remove it" stores "museums" as an active interest because there
-    # is no negation detection and no like/avoid polarity in the schema.
-    # Implement negation parsing (e.g. "don't like", "avoid", "hate", "no") and split interests into
-    # `liked_interests` vs `avoided_interests` (or add an `avoid` polarity flag).
     interest_keywords = {
         "historical sites": ["historical", "ancient", "temple", "pharaoh", "pyramid", "ruins"],
         "museums": ["museum", "antiquities", "exhibits", "artifacts"],
@@ -226,9 +245,52 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         "nightlife": ["nightlife", "clubs", "bars", "evening entertainment"],
         "photography": ["photography", "scenic views", "sunset", "photo spots"],
     }
+    is_trip_adjustment = bool(
+        re.search(
+            r"\b(?:remove|delete|cancel|drop|change|modify|replace|reschedule|move)\b",
+            lower,
+        )
+    )
 
     for interest_name, kw_list in interest_keywords.items():
-        if any(kw in lower for kw in kw_list):
+        matched_keyword = None
+        for keyword in kw_list:
+            plural_suffix = "" if keyword.endswith("s") else "s?"
+            if re.search(rf"\b{re.escape(keyword)}{plural_suffix}\b", lower):
+                matched_keyword = keyword
+                break
+        if matched_keyword:
+            negation = (
+                r"(?:don't|do\s+not|never|hate|dislike|avoid|not\s+a\s+fan\s+of|"
+                r"no\s+more|skip)"
+            )
+            keyword_pattern = re.escape(matched_keyword)
+            if not matched_keyword.endswith("s"):
+                keyword_pattern += "s?"
+            is_avoided = re.search(
+                rf"\b{negation}\b(?:[\W_]+\w+){{0,4}}[\W_]+{keyword_pattern}\b",
+                lower,
+            )
+            if is_avoided:
+                items.append(PreferenceItem(
+                    category="interest",
+                    value=interest_name,
+                    polarity="avoid",
+                    evidence=text,
+                ))
+                insights.append(UserInsight(
+                    insight_type="interest",
+                    key=interest_name,
+                    value=interest_name,
+                    polarity="avoid",
+                    tags=["interest", "avoid", interest_name.replace(" ", "_")],
+                    raw_text=f"Avoids {interest_name}.",
+                    confidence=0.88,
+                    embedding=compute_insight_embedding(f"avoid travel interest {interest_name}")
+                ))
+                continue
+            if is_trip_adjustment:
+                continue
             interests_list.append(interest_name)
             insights.append(UserInsight(
                 insight_type="interest",
@@ -254,7 +316,7 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         ))
 
     # Fallback generic insight if no specific patterns matched but text has substance
-    if not insights and len(lower.split()) >= 2:
+    if not insights and not is_trip_adjustment and len(lower.split()) >= 2:
         clean_note = re.sub(r"^(i prefer|i like|keep in mind that)\s*", "", lower).strip()
         generic_key = re.sub(r"[^\w\s]", "", clean_note).replace(" ", "_")[:30]
         insights.append(UserInsight(
@@ -273,23 +335,18 @@ def extract_preference_insights(text: str) -> ExtractedPreferences:
         budget_level=budget_level,
         accessibility_needs=accessibility_list,
         travel_habits=habits_list,
-        insights=insights
+        insights=insights,
+        items=items,
     )
 
 
-def insight_extractor_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def insight_extractor_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     LangGraph Node for Insight Extractor Pipeline (Story 5.3):
     Distills user input text into structured tags, habits, and vector embeddings,
     saving them to pending state for the LTM Profile Update node.
     """
-    messages = state.get("messages", [])
-    user_prompt = ""
-    if messages:
-        last = messages[-1]
-        user_prompt = last[1] if isinstance(last, tuple) else getattr(last, "content", str(last))
-    elif state.get("user_query"):
-        user_prompt = str(state.get("user_query"))
+    user_prompt = last_user_text(state)
 
     # Extract structured preferences
     extracted = extract_preference_insights(user_prompt)
@@ -304,35 +361,31 @@ def insight_extractor_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def ltm_preference_update_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     LangGraph Node for Long-Term Preference Update (Story 5.3):
     Saves extracted insights persistently into the user's Long-Term Memory (LTM)
     profile store and updates active session state.
     """
-    from src.db.profile_store import ProfileStore
+    from src.services.profile_service import ProfileService
 
-    # TODO (Problem 13): All users share one profile because anonymous or unauthenticated users
-    # default to user_id = "test_user". Use session-scoped ephemeral profiles for guests or enforce auth.
-    user_id = state.get("user_id") or "test_user"
+    user_id = state.get("user_id")
 
     # Hydrate ExtractedPreferences object
     pending = state.get("pending_preferences")
     if pending and isinstance(pending, dict):
         extracted = ExtractedPreferences(**pending)
     else:
-        messages = state.get("messages", [])
-        prompt = ""
-        if messages:
-            last = messages[-1]
-            prompt = last[1] if isinstance(last, tuple) else getattr(last, "content", str(last))
-        extracted = extract_preference_insights(prompt)
+        extracted = extract_preference_insights(last_user_text(state))
 
     # Persistently update LTM profile store
-    updated_profile = ProfileStore.update_user_preferences(user_id, extracted)
+    result = ProfileService.default().apply_extracted_with_changes(
+        user_id, extracted, current=state.get("user_preferences")
+    )
+    updated_profile = result.profile
 
     # Highlight learned features for the user
-    learned_items: List[str] = []
+    learned_items: list[str] = []
     if extracted.travel_habits:
         learned_items.extend(extracted.travel_habits)
     if extracted.dietary:
@@ -344,21 +397,30 @@ def ltm_preference_update_node(state: Dict[str, Any]) -> Dict[str, Any]:
     if extracted.accessibility_needs:
         learned_items.extend(extracted.accessibility_needs)
 
-    summary_phrase = ", ".join(learned_items) if learned_items else "preferences"
+    summary_phrase = "; ".join(result.changes) if result.changes else (
+        ", ".join(learned_items) if learned_items else "preferences"
+    )
 
     fb_type = state.get("feedback_type", "long_term_preference")
 
-    if fb_type == "both":
+    if not ProfileService.default().is_registered(user_id):
+        next_node = "itinerary_modifier" if fb_type == "both" else "feedback_completed"
+        confirm_msg = (
+            f" Noted your preference for **{summary_phrase}** for this session. "
+            f"Now updating your active itinerary..." if fb_type == "both" else
+            f" **Preferences Noted!** I've recorded your preference for **{summary_phrase}** for this session."
+        )
+    elif fb_type == "both":
         # Compound intent: preference saved, proceed to modify the itinerary
         next_node = "itinerary_modifier"
         confirm_msg = (
-            f"✅ Saved your preference for **{summary_phrase}** to your travel profile. "
+            f"Saved your preference for **{summary_phrase}** to your travel profile. "
             f"Now updating your active itinerary..."
         )
     else:
         next_node = "feedback_completed"
         confirm_msg = (
-            f"✅ **Profile Updated!** I've recorded your preference for **{summary_phrase}** "
+            f" **Profile Updated!** I've recorded your preference for **{summary_phrase}** "
             f"in your travel profile. Future itineraries and recommendations will automatically reflect this!"
         )
 

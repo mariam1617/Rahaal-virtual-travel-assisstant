@@ -58,7 +58,7 @@ class VerificationResult(BaseModel):
         le=1.0,
         description="Confidence score of the verification decision between 0.0 (uncertain) and 1.0 (certain)."
     )
-    hallucination_details: List[str] = Field(
+    hallucination_details: list[str] = Field(
         default_factory=list,
         description="List of specific hallucinations, unsupported claims, or invalid numbers identified, if any."
     )

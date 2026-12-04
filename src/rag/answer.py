@@ -2,15 +2,15 @@
 # The RAG modules were placed in src/rag/tourist_rag/ but import each other
 # using the shorter src.rag.* path. This shim bridges the two.
 from src.rag.tourist_rag.answer import (  # noqa: F401
-    RAGResult,
-    answer_tourist_query,
-    answer_emergency_query,
-    llm_answer,
-    extractive_answer,
-    get_answer_llm,
+    ANSWER_SYSTEM_PROMPT,
+    CORE_EMERGENCY_NUMBERS,
     MAX_ANSWER_CHARS,
     MAX_UNITS,
     VISA_PORTAL,
-    ANSWER_SYSTEM_PROMPT,
-    CORE_EMERGENCY_NUMBERS,
+    RAGResult,
+    answer_emergency_query,
+    answer_tourist_query,
+    extractive_answer,
+    get_answer_llm,
+    llm_answer,
 )

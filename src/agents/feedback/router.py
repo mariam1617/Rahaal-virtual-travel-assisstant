@@ -6,6 +6,8 @@ input is a trip adjustment, a long-term preference, or a compound request of bot
 Module: src/agents/feedback/router.py
 """
 
+import importlib
+import logging
 import os
 import re
 import importlib
@@ -13,8 +15,13 @@ from typing import Dict, Any, Optional
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.state.schema import FeedbackClassification
+from typing import Any
 
+from langchain_core.messages import HumanMessage, SystemMessage
 
+from src.state.schema import FeedbackClassification
+
+logger = logging.getLogger(__name__)
 FEEDBACK_ROUTER_SYSTEM_PROMPT = """You are the Feedback Router for "Ra7al" (رحال), the Egypt AI Travel Concierge.
 Your mission is to classify user feedback or change requests into one of three primary categories:
 
@@ -45,6 +52,7 @@ def get_feedback_router_llm():
     """
     gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     openai_key = os.getenv("OPENAI_API_KEY")
+    groq_key = os.getenv("GROQ_API_KEY")
     default_model = os.getenv("DEFAULT_MODEL", "gemini-2.5-flash")
 
     if gemini_key:
@@ -63,7 +71,17 @@ def get_feedback_router_llm():
             api_key=openai_key,
             temperature=0.0
         )
-    return None
+    elif groq_key:  # Newly added Groq branch
+        from langchain_groq import ChatGroq
+        return ChatGroq(
+            model="openai/gpt-oss-120b",  
+            api_key=groq_key,
+            temperature=0.0
+        )
+    raise ValueError(
+        "No LLM could be initialized. Please set one of the following "
+        "environment variables: GEMINI_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY."
+    )
 
 
 def heuristic_feedback_classifier(user_text: str) -> FeedbackClassification:
@@ -143,7 +161,7 @@ def heuristic_feedback_classifier(user_text: str) -> FeedbackClassification:
     )
 
 
-def extract_user_prompt_from_state(state: Dict[str, Any]) -> str:
+def extract_user_prompt_from_state(state: dict[str, Any]) -> str:
     """Extracts the latest user input string from various state formats."""
     messages = state.get("messages", [])
     if messages:
@@ -158,14 +176,14 @@ def extract_user_prompt_from_state(state: Dict[str, Any]) -> str:
     return str(state.get("user_query") or "")
 
 
-def feedback_router_node(state: Dict[str, Any]) -> Dict[str, Any]:
+def feedback_router_node(state: dict[str, Any]) -> dict[str, Any]:
     """
     LangGraph Node: Classifies incoming feedback from active chat and directs
     flow to Active Itinerary Modifier, Insight Extractor, or Fallback.
     """
     user_prompt = extract_user_prompt_from_state(state)
     llm = get_feedback_router_llm()
-    decision: Optional[FeedbackClassification] = None
+    decision: FeedbackClassification | None = None
 
     if llm:
         try:
@@ -173,7 +191,9 @@ def feedback_router_node(state: Dict[str, Any]) -> Dict[str, Any]:
             system_msg = SystemMessage(content=FEEDBACK_ROUTER_SYSTEM_PROMPT)
             user_msg = HumanMessage(content=f"User Feedback: {user_prompt}")
             decision = structured_llm.invoke([system_msg, user_msg])
-        except Exception:
+        except Exception as e:
+            logger.debug(f"LLM classification failed: {e}. Falling back to heuristic classifier.")
+            print(f"Error occurred while classifying feedback: {e}")
             decision = heuristic_feedback_classifier(user_prompt)
     else:
         decision = heuristic_feedback_classifier(user_prompt)
@@ -212,7 +232,7 @@ def feedback_router_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def route_feedback(state: Dict[str, Any]) -> str:
+def route_feedback(state: dict[str, Any]) -> str:
     """
     LangGraph Conditional Edge router mapping feedback classification to downstream nodes.
     """

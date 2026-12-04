@@ -1,0 +1,74 @@
+[
+  {
+    "id": "route_cairo_giza_pyramids",
+    "origin": "Downtown Cairo",
+    "destination": "Giza Pyramids",
+    "duration_mins": 45,
+    "distance_km": 18.5,
+    "cost_usd": 8.0,
+    "rag_text": "Travel from Downtown Cairo to Giza Pyramids: ~45 minutes, 18.5 km, estimated cost $8.00 USD."
+  },
+  {
+    "id": "route_pyramids_gem",
+    "origin": "Giza Pyramids",
+    "destination": "Grand Egyptian Museum",
+    "duration_mins": 15,
+    "distance_km": 4.5,
+    "cost_usd": 4.0,
+    "rag_text": "Travel from Giza Pyramids to Grand Egyptian Museum: ~15 minutes, 4.5 km, estimated cost $4.00 USD."
+  },
+  {
+    "id": "route_cairo_khan",
+    "origin": "Downtown Cairo",
+    "destination": "Khan el-Khalili",
+    "duration_mins": 25,
+    "distance_km": 6.0,
+    "cost_usd": 4.0,
+    "rag_text": "Travel from Downtown Cairo to Khan el-Khalili: ~25 minutes, 6.0 km, estimated cost $4.00 USD."
+  },
+  {
+    "id": "route_khan_citadel",
+    "origin": "Khan el-Khalili",
+    "destination": "Cairo Citadel",
+    "duration_mins": 20,
+    "distance_km": 5.2,
+    "cost_usd": 3.5,
+    "rag_text": "Travel from Khan el-Khalili to Cairo Citadel: ~20 minutes, 5.2 km, estimated cost $3.50 USD."
+  },
+  {
+    "id": "route_cairo_alexandria",
+    "origin": "Cairo",
+    "destination": "Alexandria",
+    "duration_mins": 160,
+    "distance_km": 218.0,
+    "cost_usd": 25.0,
+    "rag_text": "Travel from Cairo to Alexandria: ~160 minutes, 218.0 km, estimated cost $25.00 USD."
+  },
+  {
+    "id": "route_karnak_luxor_temple",
+    "origin": "Karnak Temple",
+    "destination": "Luxor Temple",
+    "duration_mins": 15,
+    "distance_km": 3.5,
+    "cost_usd": 3.0,
+    "rag_text": "Travel from Karnak Temple to Luxor Temple: ~15 minutes, 3.5 km, estimated cost $3.00 USD."
+  },
+  {
+    "id": "route_luxor_valley_kings",
+    "origin": "Luxor East Bank",
+    "destination": "Valley of the Kings",
+    "duration_mins": 35,
+    "distance_km": 24.0,
+    "cost_usd": 15.0,
+    "rag_text": "Travel from Luxor East Bank to Valley of the Kings: ~35 minutes, 24.0 km, estimated cost $15.00 USD."
+  },
+  {
+    "id": "route_valley_kings_hatshepsut",
+    "origin": "Valley of the Kings",
+    "destination": "Hatshepsut Temple",
+    "duration_mins": 10,
+    "distance_km": 3.0,
+    "cost_usd": 4.0,
+    "rag_text": "Travel from Valley of the Kings to Hatshepsut Temple: ~10 minutes, 3.0 km, estimated cost $4.00 USD."
+  }
+]

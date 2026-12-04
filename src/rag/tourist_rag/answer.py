@@ -22,11 +22,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from src.rag.kb import Hit, KnowledgeBase, get_knowledge_base
-from src.rag.scope import (
+from src.rag.tourist_rag.kb import Hit, KnowledgeBase, get_knowledge_base
+from src.rag.tourist_rag.scope import (
     canonical_country, check_scope, extract_nationality, is_visa_query,
 )
-from src.rag.text import is_arabic, query_groups
+from src.rag.tourist_rag.text import is_arabic, query_groups
 
 MAX_ANSWER_CHARS = 650
 MAX_UNITS = 4
@@ -445,7 +445,7 @@ def answer_emergency_query(query: str, location: Optional[str] = None, kb: Optio
             unique.append(c)
     selected = unique[:4]
 
-    place = location if location and location != "Location unavailable" else None
+    place = location if location and not location.strip().lower().endswith(" unavailable") else None
     if arabic:
         header = "🚨 اتصل فورًا" + (f" (قريب من {place})" if place else "") + ":"
     else:

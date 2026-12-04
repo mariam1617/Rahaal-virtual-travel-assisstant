@@ -14,7 +14,7 @@ from langchain_core.documents import Document
 EMERGENCY_DB_DIR = os.getenv("EMERGENCY_DB_PATH", "data/emergency_db")
 
 # Pre-compiled static emergency directory for Egypt
-DEFAULT_EGYPT_EMERGENCY_DATA: List[Dict[str, Any]] = [
+DEFAULT_EGYPT_EMERGENCY_DATA: list[dict[str, Any]] = [
     {
         "service": "Tourist Police (شرطة السياحة)",
         "number": "126",
@@ -79,7 +79,7 @@ class EmergencyDBPipeline:
         self.embeddings = HuggingFaceEmbeddings(
             model_name="sentence-transformers/all-MiniLM-L6-v2"
         )
-        self.vector_store: Optional[Chroma] = None
+        self.vector_store: Chroma | None = None
         self._initialize_or_load()
 
     def _initialize_or_load(self) -> None:
@@ -118,13 +118,13 @@ class EmergencyDBPipeline:
         self.vector_store.add_documents(documents)
         self.vector_store.persist()
 
-    def ingest_documents(self, documents: List[Document]) -> None:
+    def ingest_documents(self, documents: list[Document]) -> None:
         """Ingests external parsed Markdown/PDF/CSV emergency documents."""
         if documents:
             self.vector_store.add_documents(documents)
             self.vector_store.persist()
 
-    def search_emergency(self, query: str, top_k: int = 3, category_filter: Optional[str] = None) -> List[Dict[str, Any]]:
+    def search_emergency(self, query: str, top_k: int = 3, category_filter: str | None = None) -> list[dict[str, Any]]:
         """
         Retrieves relevant emergency contacts based on the user's situation.
         

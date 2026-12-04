@@ -1,5 +1,7 @@
 """Planner API endpoint for synchronous itinerary generation and validation."""
 
+from uuid import uuid4
+
 from fastapi import APIRouter
 
 from src.agents.planner.graph import planner_app
@@ -13,6 +15,18 @@ router = APIRouter(prefix="/planner", tags=["Planner Agent"])
 @router.post("/plan", response_model=PlannerResponse)
 def create_plan(request: PlannerRequest) -> PlannerResponse:
     """Generate, validate, repair, and evaluate a planner itinerary."""
+    duration_days = (
+        (request.end_date - request.start_date).days + 1
+        if request.start_date and request.end_date
+        else request.duration_days
+    )
+    if request.start_date and request.end_date:
+        user_request = (
+            f"Plan a trip in {request.destination} from "
+            f"{request.start_date.isoformat()} through {request.end_date.isoformat()}"
+        )
+    else:
+        user_request = f"Plan {duration_days} days in {request.destination}"
     preferences = UserPreferences(
         user_id="api_user",
         name="API User",
@@ -21,10 +35,12 @@ def create_plan(request: PlannerRequest) -> PlannerResponse:
     )
     result = planner_app.invoke(
         {
-            "messages": [("user", f"Plan {request.duration_days} days in {request.destination}")],
+            "messages": [("user", user_request)],
             "trip_requirements": TripRequirements(
                 destination=request.destination,
-                duration_days=request.duration_days,
+                duration_days=duration_days,
+                start_date=request.start_date.isoformat() if request.start_date else None,
+                end_date=request.end_date.isoformat() if request.end_date else None,
                 total_budget=request.total_budget,
             ),
             "user_preferences": preferences,
@@ -33,7 +49,7 @@ def create_plan(request: PlannerRequest) -> PlannerResponse:
             "errors": [],
             "constraint_errors": [],
         },
-        config={"configurable": {"thread_id": f"planner-{request.destination}-{request.duration_days}"}},
+        config={"configurable": {"thread_id": f"planner-anon-{uuid4().hex[:8]}"}},
     )
     plan = result.get("current_plan")
     interrupted = bool(result.get("__interrupt__"))
