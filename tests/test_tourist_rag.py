@@ -185,9 +185,32 @@ def test_list_questions_return_the_complete_list_and_nothing_else():
 
 
 def test_question_the_knowledge_base_cannot_answer_says_so():
-    res = ask("what is the tipping etiquette")
+    res = ask("what is the pet quarantine fee for parrots")
     assert res.status == "no_answer"
     assert "19654" in res.answer
+
+
+def test_tipping_and_taxis_and_entry_requirements_are_answered():
+    tip = ask("How much should I tip a taxi driver?")
+    assert tip.status == "answered"
+    assert "baksheesh" in tip.answer.lower() or "5%" in tip.answer or "10%" in tip.answer
+
+    both = ask("What should I know about taxis and tipping in Cairo?")
+    assert both.status == "answered"
+    assert "meter" in both.answer.lower()
+    assert "baksheesh" in both.answer.lower() or "tip" in both.answer.lower()
+
+    viza = ask("I need a viza to Egipt.")
+    assert viza.status == "answered"
+    assert "e-Visa" in viza.answer
+
+    ar = ask("ما هي متطلبات التأشيرة لزيارة مصر؟")
+    assert ar.status == "answered"
+    assert "تأشيرة" in ar.answer and "30" in ar.answer
+
+    reqs = ask("Tell me about Egypt's entry requirements")
+    assert reqs.status == "answered"
+    assert "printed copy" in reqs.answer.lower() and "hotel" in reqs.answer.lower()
 
 
 # ------------------------------------------------------------------ emergency

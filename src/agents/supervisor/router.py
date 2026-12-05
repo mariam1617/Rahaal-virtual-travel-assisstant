@@ -50,6 +50,7 @@ Your mission is to accurately parse the user's travel request, strictly enforce 
      * SIM cards, currency exchange, customs.
      * Local place recommendations, cafes, restaurants.
    - KEY RULE: If the user asks HOW to travel between two Egyptian cities (transport options, bus times, train info), route to "tourist_help" — NOT planner. Only route to planner if they ask for a full trip schedule with days.
+   - KEY RULE: Short questions about "requirements" (e.g. "What are the requirements?", "entry requirements") or queries with typos like "viza to Egipt" are factual entry/visa questions -> route to "tourist_help", NOT planner.
 
 3. "execution":
    - Explicit intent to BOOK or RESERVE: flights, buses (GoBus), trains (ENR), hotels.
@@ -426,7 +427,8 @@ def heuristic_fallback_classifier(user_text: str) -> SupervisorDecision:
 
     # 4. Tourist Help
     help_keywords = [
-        "visa", "evisa", "e-visa", "passport", "immigration", "embassy",
+        "visa", "viza", "evisa", "eviza", "e-visa", "e-viza", "passport", "pasport", "passprot",
+        "immigration", "embassy", "requirements", "requirments", "entry requirements",
         "emergency", "police", "ambulance", "hospital", "doctor", "clinic", "pharmacy",
         "transport", "transportation", "how to travel", "how can i travel",
         "how do i get", "how to get", "getting to", "getting from",
@@ -435,7 +437,10 @@ def heuristic_fallback_classifier(user_text: str) -> SupervisorDecision:
         "safety", "safe", "dangerous", "danger", "advisory", "advisories",
         "scam", "scams", "crime",
         "dress code", "sim card", "currency", "alcohol", "photography",
-        "recommend", "koshary", "near me", "nearby", "cafes", "restaurant",
+        "recommend", "recommendations", "historical", "nature", "museum", "museums",
+        "koshary", "near me", "nearby", "cafes", "restaurant", "restaurants", "places",
+        "تأشيرة", "تاشيرة", "فيزا", "جواز", "متطلبات", "شروط", "مواصلات", "طوارئ",
+        "شرطة", "إسعاف", "اسعاف", "أمان", "امان", "بقشيش", "تاكسي", "أماكن", "اماكن",
     ]
     help_hits = _count_matches(help_keywords)
     if help_hits >= 1:

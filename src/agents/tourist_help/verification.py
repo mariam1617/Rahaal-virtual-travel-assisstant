@@ -221,7 +221,10 @@ def verify_rag_response(
         )
 
     # Resolve LLM
-    active_llm = llm or get_verification_llm()
+    try:
+        active_llm = llm or get_verification_llm()
+    except Exception:
+        active_llm = None
 
     if active_llm:
         try:

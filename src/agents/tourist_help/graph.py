@@ -29,16 +29,6 @@ def planner_delegate_node(state: AppState) -> Dict[str, Any]:
     }
 
 
-def _is_out_of_scope(state: Dict[str, Any]) -> str:
-    """
-    Conditional edge: if a RAG node marked the response as out_of_scope,
-    skip verification and go directly to END. Otherwise proceed to verification.
-    """
-    if state.get("out_of_scope"):
-        return "end"
-    return "verification"
-
-
 def create_tourist_help_graph(checkpointer=None):
     """
     Builds and compiles the synchronous Tourist Help LangGraph workflow.
@@ -53,14 +43,14 @@ def create_tourist_help_graph(checkpointer=None):
       intent_parser_node (Parses inquiry, sets state["current_intent"] & state["help_domain"])
         │
         ▼ [conditional edge: route_request]
-      ├── "emergency"       -> emergency_rag_node    ──► [scope check] ──► verification -> END
-      ├── "advisories"      -> advisories_rag_node   ──► [scope check] ──► verification -> END
-      ├── "recommendations" -> recommendations_node  ──► [scope check] ──► verification -> END
-      ├── "planner_agent"   -> planner_delegate_node ──────────────────────────────────► END
-      └── "fallback"        -> fallback_agent_node   ──► [scope check] ──► verification -> END
+      ├── "emergency"       -> emergency_rag_node    ──► verification ──► END
+      ├── "advisories"      -> advisories_rag_node   ──► verification ──► END
+      ├── "recommendations" -> recommendations_node  ──► verification ──► END
+      ├── "planner_agent"   -> planner_delegate_node ───────────────────► END
+      └── "fallback"        -> fallback_agent_node   ──► verification ──► END
 
-    Out-of-scope responses (e.g. "visa for France") skip verification and go
-    directly to END, since the refusal message is already safe by construction.
+    Out-of-scope / no_answer / error results (rag_status) are passed through by the verification node
+    without an LLM call: they are safe by construction, but they still get appended to `messages`.
     """
     workflow = StateGraph(AppState)
 
@@ -91,16 +81,11 @@ def create_tourist_help_graph(checkpointer=None):
         }
     )
 
-    # 4. RAG nodes pass through scope check, then verification
+    # 4. Every answering node goes through verification. Out-of-scope refusals, "no answer in my data"
+    #    messages and RAG errors are deterministic and are passed through by the verification node
+    #    without calling the LLM judge, but they still get appended to `messages` and flagged.
     for rag_node in ("emergency", "advisories", "recommendations", "fallback"):
-        workflow.add_conditional_edges(
-            rag_node,
-            _is_out_of_scope,
-            {
-                "end": END,
-                "verification": "verification",
-            }
-        )
+        workflow.add_edge(rag_node, "verification")
 
     workflow.add_edge("verification", END)
 

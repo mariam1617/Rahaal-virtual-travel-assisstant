@@ -43,12 +43,21 @@ ARABIC_BRIDGE: Dict[str, List[str]] = {
     "سرقوا": ["robbed", "theft"], "نصب": ["scam"], "تحرش": ["harassment"], "حادث": ["accident"],
     "لبس": ["dress", "clothing"], "ملابس": ["dress", "clothing"], "كحول": ["alcohol"], "تصوير": ["photography"],
     "درون": ["drone", "drones"], "رمضان": ["ramadan"], "تامين": ["insurance"],
+    "بقشيش": ["tipping", "baksheesh"], "اكراميه": ["tipping", "baksheesh"],
+    "متطلبات": ["requirements", "documents"], "مستندات": ["documents", "requirements"],
+    "اوراق": ["documents", "requirements"], "شروط": ["requirements", "conditions"],
 }
 
 # English synonym expansion: user word -> words that the documents really use.
 SYNONYMS: Dict[str, List[str]] = {
     "cab": ["taxi"], "uber": ["ride-hailing", "taxi"], "careem": ["ride-hailing", "taxi"],
     "ridehailing": ["ride-hailing"], "metro": ["train", "railway"], "subway": ["train", "railway"],
+    "tip": ["tipping", "baksheesh"], "tips": ["tipping", "baksheesh"],
+    "tipping": ["baksheesh", "tip", "etiquette"], "baksheesh": ["tipping", "tip"],
+    "viza": ["visa"], "eviza": ["e-visa", "visa"], "egipt": ["egypt"],
+    "pasport": ["passport"], "passprot": ["passport"],
+    "requirments": ["requirements"], "requriments": ["requirements"],
+    "requirements": ["documents", "validity", "visa"],
     "plane": ["flight", "airport"], "fly": ["flight"], "flying": ["flight"],
     "boat": ["felucca", "ferry", "cruise", "nile"], "ship": ["cruise", "ferry"], "ferry": ["ferry", "boat"],
     "bike": ["bicycle", "motorcycle"], "scooter": ["motorcycle"], "rent": ["rental"], "hire": ["rental"],

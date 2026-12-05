@@ -11,20 +11,7 @@ from typing import Any, Dict, Optional
 logger = logging.getLogger(__name__)
 
 
-def _get_latest_user_query(state: Dict[str, Any]) -> str:
-    """Extract the most recent human message from state."""
-    # Prefer the already-resolved user_query if it was freshly set this turn
-    q = state.get("user_query", "")
-    if q:
-        return q
-    messages = state.get("messages", [])
-    for msg in reversed(messages):
-        if hasattr(msg, "type") and msg.type == "human":
-            return str(msg.content).strip()
-        if isinstance(msg, tuple) and len(msg) >= 2 and str(msg[0]).lower() in {"human", "user"}:
-            return str(msg[1]).strip()
-    return ""
-
+from src.agents.tourist_help.utils import get_latest_user_query as _get_latest_user_query
 
 def _get_nationality(state: Dict[str, Any]) -> Optional[str]:
     """Extract user nationality from preferences if available."""

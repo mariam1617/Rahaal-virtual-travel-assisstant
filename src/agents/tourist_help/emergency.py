@@ -6,24 +6,31 @@ Module: src/agents/tourist_help/emergency.py
 """
 
 import logging
+import re
 from typing import Any, Dict
 
 logger = logging.getLogger(__name__)
 
 
-def _get_latest_user_query(state: Dict[str, Any]) -> str:
-    """Extract the most recent human message from state."""
-    q = state.get("user_query", "")
-    if q:
-        return q
-    messages = state.get("messages", [])
-    for msg in reversed(messages):
-        if hasattr(msg, "type") and msg.type == "human":
-            return str(msg.content).strip()
-        if isinstance(msg, tuple) and len(msg) >= 2 and str(msg[0]).lower() in {"human", "user"}:
-            return str(msg[1]).strip()
-    return ""
+from src.agents.tourist_help.utils import get_latest_user_query as _get_latest_user_query
 
+_COMPOUND_ADVISORY_RE = re.compile(
+    r"\b(?:visa|visas|viza|evisa|eviza|e-visa|entry\s+requirements?|rules|laws|transport|transportation|dress\s+code|alcohol|tipping|baksheesh)\b"
+    r"|فيزا|تأشيرة|تاشيرة|مواصلات|بقشيش",
+    re.I,
+)
+_INCIDENT_PASSPORT_RE = re.compile(r"\b(?:lost|stole|stolen|rob|robbed|theft|scam)\b|سرق|فقد", re.I)
+
+
+def _get_nationality(state: Dict[str, Any]):
+    prefs = state.get("user_preferences")
+    if prefs is None:
+        return None
+    if hasattr(prefs, "nationality"):
+        return prefs.nationality
+    if isinstance(prefs, dict):
+        return prefs.get("nationality")
+    return None
 
 def emergency_rag_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -39,9 +46,9 @@ def emergency_rag_node(state: Dict[str, Any]) -> Dict[str, Any]:
     except ImportError:
         from src.rag.answer import answer_emergency_query  # type: ignore
 
-    # Do not place an unresolved location in the answer header.
+    # Sanitize location: "Location unavailable" must not leak into the answer header
     location = state.get("current_location") or ""
-    if not location or location.strip().lower().endswith(" unavailable"):
+    if location == "Location unavailable" or not location:
         location = None
 
     user_query = _get_latest_user_query(state)
@@ -68,11 +75,32 @@ def emergency_rag_node(state: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     logger.debug("[EmergencyRAG] answered. context_len=%d", len(result.context))
+    context = result.context
+    answer = result.answer
+    sources = list(result.sources)
+
+    # Compound query support (e.g. "I need visa information and emergency contacts in Egypt")
+    if _COMPOUND_ADVISORY_RE.search(user_query) and not _INCIDENT_PASSPORT_RE.search(user_query):
+        try:
+            from src.rag.tourist_rag.answer import answer_tourist_query
+            adv = answer_tourist_query(
+                query=user_query,
+                user_nationality=_get_nationality(state),
+                use_llm=True,
+            )
+            if adv.status == "answered" and adv.answer:
+                answer = f"{answer}\n\n{adv.answer}"
+                if adv.context:
+                    context = f"{context}\n\n{adv.context}" if context else adv.context
+                sources.extend(adv.sources)
+        except Exception as exc:
+            logger.debug("[EmergencyRAG] compound advisory lookup skipped: %s", exc)
+
     return {
-        "retrieved_context": result.context,
-        "candidate_response": result.answer,
-        "response": result.answer,
-        "retrieval_sources": result.sources,
+        "retrieved_context": context,
+        "candidate_response": answer,
+        "response": answer,
+        "retrieval_sources": sources,
         "rag_status": result.status,
         "out_of_scope": False,
         "help_domain": "emergency",

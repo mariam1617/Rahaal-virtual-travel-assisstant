@@ -25,6 +25,9 @@ class TouristHelpResponse(BaseModel):
     help_domain: str
     is_verified: bool
     verification_details: Dict[str, Any]
+    rag_status: Optional[str] = None
+    current_location: Optional[str] = None
+    sources: list = []
 
 
 @router.post("/query", response_model=TouristHelpResponse)
@@ -51,5 +54,8 @@ def query_tourist_help(request: TouristHelpRequest):
         response=final_state.get("verified_response", final_state.get("response", "")),
         help_domain=final_state.get("help_domain", "general"),
         is_verified=final_state.get("is_verified", False),
-        verification_details=final_state.get("verification_result", {})
+        verification_details=final_state.get("verification_result", {}),
+        rag_status=final_state.get("rag_status"),
+        current_location=final_state.get("current_location"),
+        sources=final_state.get("retrieval_sources", []),
     )
