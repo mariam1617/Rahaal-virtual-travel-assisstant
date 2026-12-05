@@ -31,16 +31,19 @@ RELATIVE_CUTOFF = 0.50     # keep hits scoring >= 50% of the best hit
 K1, B = 1.5, 0.75
 
 _DOMAIN_HINTS = {
-    "visa": re.compile(r"\b(visa|visas|evisa|e-visa|passport|entry|immigration|voa)\b|تأشيرة|تاشيرة|فيزا|جواز", re.I),
+    "visa": re.compile(
+        r"\b(visa|visas|viza|evisa|eviza|e-visa|e-viza|passport|pasport|passprot|entry|requirements?|requirments?|immigration|voa)\b"
+        r"|تأشيرة|تاشيرة|فيزا|جواز|متطلبات|شروط", re.I),
     "transit": re.compile(
         r"\b(taxi|taxis|cab|uber|careem|metro|subway|train|trains|railway|bus|buses|airport|airports|flight|flights|fly|"
-        r"transport|transportation|ferry|felucca|cruise|cruises|rental|rent|bicycle|bike|motorcycle|getting around|get around)\b"
-        r"|مواصلات|مترو|قطار|مطار|تاكسي|اتوبيس", re.I),
+        r"transport|transportation|ferry|felucca|cruise|cruises|rental|rent|bicycle|bike|motorcycle|getting around|get around|"
+        r"tip|tips|tipping|baksheesh)\b"
+        r"|مواصلات|مترو|قطار|مطار|تاكسي|اتوبيس|بقشيش|اكراميه", re.I),
     "advisory": re.compile(
         r"\b(safe|safety|dangerous|danger|unsafe|risk|terror\w*|crime|scam\w*|touts?|harass\w*|dress|clothes|clothing|"
         r"alcohol|drugs?|photograph\w*|drones?|lgbt\w*|gay|ramadan|law|laws|illegal|insurance|warning|advis\w*|"
-        r"border|permit|permits|desert|protest\w*|pickpocket\w*|balloon\w*|diving|snorkel\w*|quad)\b"
-        r"|امان|أمان|آمنة|امنة|امنه|خطر|لبس|ملابس|كحول|تصوير|رمضان|تامين|تأمين", re.I),
+        r"border|permit|permits|desert|protest\w*|pickpocket\w*|balloon\w*|diving|snorkel\w*|quad|tipping|baksheesh)\b"
+        r"|امان|أمان|آمنة|امنة|امنه|خطر|لبس|ملابس|كحول|تصوير|رمضان|تامين|تأمين|بقشيش", re.I),
 }
 
 

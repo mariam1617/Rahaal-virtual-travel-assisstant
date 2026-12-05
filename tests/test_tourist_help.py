@@ -532,3 +532,31 @@ def test_api_tourist_help_query_endpoint(mock_reverse_geocode):
     assert data["is_verified"] is True
     assert "Koshary" in data["response"]
     assert data["current_location"] == "Tahrir Square, Cairo"
+
+
+def test_recommendations_historical_nature_and_children():
+    hist = tourist_help_app.invoke({"messages": [("user", "Recommend historical places to visit in Cairo.")]})
+    assert hist["is_verified"] is True
+    assert hist["help_domain"] == "recommendations"
+    assert "Pyramids" in hist["verified_response"] or "Citadel" in hist["verified_response"]
+
+    nature = tourist_help_app.invoke({"messages": [("user", "I love nature and quiet places. What do you recommend in Egypt?")]})
+    assert nature["is_verified"] is True
+    assert nature["help_domain"] == "recommendations"
+    assert nature["retrieval_sources"]
+
+    kids = tourist_help_app.invoke({"messages": [("user", "I am traveling with children. What places should we visit?")]})
+    assert kids["is_verified"] is True
+    assert kids["help_domain"] == "recommendations"
+    assert kids["retrieval_sources"]
+
+
+def test_compound_visa_and_emergency_and_typo_queries():
+    compound = tourist_help_app.invoke({"messages": [("user", "I need visa information and emergency contacts in Egypt")]})
+    assert compound["is_verified"] is True
+    assert "126" in compound["verified_response"]
+    assert "e-Visa" in compound["verified_response"]
+
+    typo = tourist_help_app.invoke({"messages": [("user", "I need a viza to Egipt.")]})
+    assert typo["is_verified"] is True
+    assert "e-Visa" in typo["verified_response"]

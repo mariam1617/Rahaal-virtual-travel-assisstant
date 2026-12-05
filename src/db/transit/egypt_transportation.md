@@ -57,6 +57,16 @@ Travelers can also enter Egypt through the following sea ports:
 
 Ride-hailing apps are widely used in Greater Cairo and Alexandria. Taxis are readily available and are required by law to have a working meter. Travelers should make sure the meter is turned on when the ride starts.
 
+### 4.1 Tipping and Baksheesh Etiquette
+
+Tipping (locally known as **baksheesh**) is customary across Egypt for service workers, drivers, and hospitality staff:
+
+- **Taxis & Ride-Hailing:** Rounding up the fare to the nearest 5–10 EGP (or adding roughly 5%–10% for longer rides or helpful drivers) is appreciated; for private day drivers, tipping around 10%–15% is common.
+- **Restaurants & Cafes:** Check whether a service charge is already included on the bill; if not, a 10%–15% tip in cash is standard.
+- **Porters, Hotel Staff & Restroom Attendants:** Small cash tips of 10–20 EGP are customary for luggage assistance, housekeeping, or attendants.
+- **Tour Guides:** Tipping licensed guides at the end of a day tour is customary depending on group size and service quality.
+- **Small Bills:** Carry small Egyptian pound (EGP) notes for tips and metered taxi fares, as drivers often do not carry change for large notes.
+
 ## 5. Domestic Air Travel
 
 Domestic flights can provide a short, approximately 60-minute journey to many destinations inside Egypt.

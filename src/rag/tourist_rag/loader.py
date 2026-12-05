@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-DB_DIR = Path(__file__).resolve().parents[1] / "db"
+DB_DIR = Path(__file__).resolve().parents[2] / "db"
 
 ADVISORY_MD = DB_DIR / "egypt_travel_advisories.md"
 TRANSIT_MD = DB_DIR / "transit" / "egypt_transportation.md"

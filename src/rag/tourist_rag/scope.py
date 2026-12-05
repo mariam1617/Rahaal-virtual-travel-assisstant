@@ -140,7 +140,7 @@ ARABIC_PLACES: Dict[str, str] = {
 }
 
 EGYPT_TERMS = [
-    "egypt", "egyptian", "cairo", "giza", "luxor", "aswan", "alexandria", "sinai", "sharm", "hurghada",
+    "egypt", "egipt", "egyptian", "cairo", "giza", "luxor", "aswan", "alexandria", "sinai", "sharm", "hurghada",
     "dahab", "siwa", "nile", "pyramid", "pyramids", "sphinx", "marsa alam", "marsa matruh", "taba", "nuweiba",
     "fayoum", "faiyum", "bahariya", "farafra", "abu simbel", "saint catherine", "st catherine", "el gouna",
     "red sea", "white desert", "black desert", "karnak", "valley of the kings", "ras mohammed", "safaga",
@@ -173,7 +173,7 @@ _ORIGIN_BEFORE = re.compile(r"(?:\bfrom|citizens?\s+of|nationals?\s+of|passport\
 _ORIGIN_AFTER = re.compile(r"^\s*(?:passport|citizen|citizens|national|nationals|resident|residents|driving\s+licen[cs]e|id\b)", re.I)
 
 _VISA_RE = re.compile(
-    r"\b(?:visa|visas|evisa|e-visa|e\s+visa|passport|entry\s+requirements?|immigration|voa|visa\s+on\s+arrival)\b"
+    r"\b(?:visa|visas|viza|evisa|eviza|e-visa|e-viza|e\s+visa|passport|pasport|passprot|entry\s+requirements?|immigration|voa|visa\s+on\s+arrival)\b"
     r"|تأشيرة|تاشيرة|فيزا|جواز", re.I)
 
 _STRONG_NATIONALITY_CUES = [
@@ -220,6 +220,20 @@ def check_scope(text: str) -> ScopeDecision:
     return ScopeDecision(True)
 
 
+ARABIC_DEMONYMS: Dict[str, str] = {
+    "فرنسي": "France", "فرنسيه": "France", "ايطالي": "Italy", "ايطاليه": "Italy",
+    "الماني": "Germany", "المانيه": "Germany", "بريطاني": "United Kingdom", "انجليزي": "United Kingdom",
+    "امريكي": "United States", "امريكيه": "United States", "سعودي": "Saudi Arabia", "سعوديه": "Saudi Arabia",
+    "اماراتي": "United Arab Emirates", "كويتي": "Kuwait", "قطري": "Qatar", "بحريني": "Bahrain",
+    "عماني": "Oman", "اردني": "Jordan", "مغربي": "Morocco", "مغاربه": "Morocco",
+    "جزائري": "Algeria", "تونسي": "Tunisia", "سوري": "Syria", "فلسطيني": "Palestine",
+    "لبناني": "Lebanon", "سوداني": "Sudan", "ليبي": "Libya", "يمني": "Yemen",
+    "عراقي": "Iraq", "اسبانيا": "Spain", "اسباني": "Spain", "كندي": "Canada",
+    "استرالي": "Australia", "روسي": "Russian Federation", "تركي": "Turkey",
+    "ياباني": "Japan", "صيني": "China", "هندي": "India",
+}
+
+
 def extract_nationality(text: str) -> Optional[str]:
     """Best-effort passport nationality from free text. Returns the canonical country name or None."""
     low = text.lower()
@@ -240,6 +254,10 @@ def extract_nationality(text: str) -> Optional[str]:
     if m:
         word = m.group(0)
         return DEMONYMS.get(word) or DEMONYMS.get(word[:-1])
+    norm = normalize_arabic(text)
+    for token, canon in ARABIC_DEMONYMS.items():
+        if re.search(rf"(?<![\u0600-\u06FF])(?:ال)?{re.escape(token)}(?![\u0600-\u06FF])", norm):
+            return canon
     return None
 
 

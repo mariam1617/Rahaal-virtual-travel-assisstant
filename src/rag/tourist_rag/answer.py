@@ -193,8 +193,10 @@ def extractive_answer(kb: KnowledgeBase, query: str, hits: List[Hit],
     groups = query_groups(query)
     units_by_hit = [_units(h.chunk) for h in hits]
 
+    missed = [g for g in groups if kb.text_coverage(hits[0].chunk.index_text, [g]) == 0]
+    multi_topic = bool(len(hits) > 1 and missed and kb.text_coverage(hits[1].chunk.index_text, missed) > 0)
     top_units = units_by_hit[0]
-    if top_units and len(hits[0].chunk.text) <= SMALL_CHUNK_CHARS:
+    if top_units and len(hits[0].chunk.text) <= SMALL_CHUNK_CHARS and not multi_topic:
         return _render(top_units)
 
     candidates = []                                   # (score, hit_rank, order, unit)
@@ -209,7 +211,7 @@ def extractive_answer(kb: KnowledgeBase, query: str, hits: List[Hit],
 
     units = units_by_hit[best_c[1]]
     block = _list_block(units)
-    if block:
+    if block and not multi_topic:
         items = [u for u in block if u.bullet]
         in_block = any(best_c[3] is u for u in block)
         items_match = sum(kb.text_coverage(u.text, groups) > 0 for u in items) >= 0.5 * len(items)
@@ -218,6 +220,11 @@ def extractive_answer(kb: KnowledgeBase, query: str, hits: List[Hit],
 
     floor = max(best_c[0] * 0.75, 0.34 if len(groups) > 1 else 0.0)
     keep = [c for c in sorted(candidates, key=lambda c: -c[0]) if c[0] >= floor] or [best_c]
+    if multi_topic:
+        for rank in (0, 1):
+            rank_cands = [c for c in candidates if c[1] == rank]
+            if rank_cands and all(c[1] != rank for c in keep):
+                keep.append(max(rank_cands, key=lambda c: c[0]))
     chosen, used = [], 0
     for c in keep:
         if len(chosen) >= max_units or (chosen and used + len(c[3].text) > max_chars):
@@ -289,20 +296,20 @@ _SPECIFIC_VISA_TOPICS = re.compile(r"transit|stamp|five[- ]year|5[- ]year|sinai|
 def _visa_aspects(query: str) -> List[str]:
     q = query.lower()
     aspects = []
-    if re.search(r"fee|cost|price|how much|pay|\$|usd|دفع|رسوم|بكام", q):
+    if re.search(r"fee|cost|price|how much|pay|\$|usd|دفع|رسوم|بكام|كام|سعر|تكلفة", q):
         aspects.append("fee")
-    if re.search(r"valid|expir|6 months|six months|months", q):
+    if re.search(r"valid|expir|6 months|six months|months|صلاحية|شهور", q):
         aspects.append("validity")
-    if re.search(r"document|bring|need to (?:bring|have|show)|requirement|papers|hotel|itinerar|print", q):
+    if re.search(r"document|bring|need to (?:bring|have|show)|requirement|requirment|papers|hotel|itinerar|print|مستندات|اوراق|أوراق|متطلبات|شروط", q):
         aspects.append("documents")
-    if re.search(r"arrival|\bvoa\b|at the airport|on landing", q):
+    if re.search(r"arrival|\bvoa\b|at the airport|on landing|عند الوصول|في المطار", q):
         aspects.append("arrival")
-    if re.search(r"how (?:do i|to|can i) (?:apply|get)|apply|portal|website|where", q):
+    if re.search(r"how (?:do i|to|can i) (?:apply|get)|apply|portal|website|where|ازاي|تقديم|موقع", q):
         aspects.append("apply")
     return aspects
 
 
-def _visa_row_answer(kb: KnowledgeBase, nationality: str, query: str) -> Optional[RAGResult]:
+def _visa_row_answer(kb: KnowledgeBase, nationality: str, query: str, arabic: bool = False) -> Optional[RAGResult]:
     row_chunk = kb.visa_by_nationality.get(nationality.lower())
     if row_chunk is None:
         return None
@@ -310,27 +317,45 @@ def _visa_row_answer(kb: KnowledgeBase, nationality: str, query: str) -> Optiona
     aspects = _visa_aspects(query)
     portal = VISA_PORTAL
     sentences: List[str] = []
-    if not aspects:
-        sentences.append(f"Passport holders from {nationality} are on the list of nationalities eligible for the Egypt tourist e-Visa, "
-                         f"which you apply for online before you travel ({portal}).")
-        sentences.append(f"Fees: {_fee_text(r.get('visa_fee', ''))}.")
-        sentences.append("Your passport must be valid for at least 6 months after arrival.")
+    if arabic:
+        if not aspects:
+            sentences.append(f"حاملي جواز سفر {nationality} مؤهلون للتقديم على تأشيرة مصر السياحية الإلكترونية (e-Visa) أونلاين قبل السفر عبر ({portal}).")
+            sentences.append(f"الرسوم: {_fee_text(r.get('visa_fee', ''))}.")
+            sentences.append("يجب أن يكون جواز السفر ساريًا لمدة لا تقل عن 6 أشهر بعد الوصول.")
+        else:
+            if "fee" in aspects:
+                sentences.append(f"لجواز سفر {nationality}، تكلفة التأشيرة الإلكترونية هي {_fee_text(r.get('visa_fee', ''))}.")
+            if "validity" in aspects:
+                sentences.append("يجب أن يكون جواز السفر ساريًا لمدة لا تقل عن 6 أشهر بعد تاريخ الوصول.")
+            if "documents" in aspects:
+                sentences.append("المستندات المطلوبة: نسخة مطبوعة من التأشيرة الإلكترونية، خط سير الرحلة، وتفاصيل حجز الفندق.")
+            if "arrival" in aspects:
+                sentences.append(f"لا أستطيع تأكيد تأشيرة عند الوصول لجواز سفر {nationality} في بياناتي — الخيار المدرج هو التأشيرة الإلكترونية المسبقة عبر {portal}.")
+            if "apply" in aspects and "fee" not in aspects:
+                sentences.append(f"بجواز سفر {nationality} يمكنك التقديم على التأشيرة الإلكترونية عبر {portal}.")
+        sentences.append("يرجى التأكد من البوابة الرسمية قبل السفر.")
     else:
-        if "fee" in aspects:
-            sentences.append(f"For a {nationality} passport, the tourist e-Visa costs {_fee_text(r.get('visa_fee', ''))}.")
-        if "validity" in aspects:
-            sentences.append("Your passport must be valid for at least 6 months after your arrival date.")
-        if "documents" in aspects:
-            sentences.append("You should have a printed copy of your e-Visa, your travel itinerary and your hotel booking details.")
-        if "arrival" in aspects:
-            sentences.append(f"I can't confirm visa-on-arrival for {nationality} passports in my data - the listed option is the e-Visa, "
-                             "so it's safest to apply online in advance.")
-        if "apply" in aspects and "fee" not in aspects:
-            sentences.append(f"With a {nationality} passport you can apply for the e-Visa online at {portal}.")
-    if aspects and "arrival" not in aspects:
-        sentences.append("Please confirm on the official portal before you fly.")
-    else:
-        sentences.append("Entry can still be refused at the border, and rules can change, so please confirm on the official portal before you fly.")
+        if not aspects:
+            sentences.append(f"Passport holders from {nationality} are on the list of nationalities eligible for the Egypt tourist e-Visa, "
+                             f"which you apply for online before you travel ({portal}).")
+            sentences.append(f"Fees: {_fee_text(r.get('visa_fee', ''))}.")
+            sentences.append("Your passport must be valid for at least 6 months after arrival.")
+        else:
+            if "fee" in aspects:
+                sentences.append(f"For a {nationality} passport, the tourist e-Visa costs {_fee_text(r.get('visa_fee', ''))}.")
+            if "validity" in aspects:
+                sentences.append("Your passport must be valid for at least 6 months after your arrival date.")
+            if "documents" in aspects:
+                sentences.append("You should have a printed copy of your e-Visa, your travel itinerary and your hotel booking details.")
+            if "arrival" in aspects:
+                sentences.append(f"I can't confirm visa-on-arrival for {nationality} passports in my data - the listed option is the e-Visa, "
+                                 "so it's safest to apply online in advance.")
+            if "apply" in aspects and "fee" not in aspects:
+                sentences.append(f"With a {nationality} passport you can apply for the e-Visa online at {portal}.")
+        if aspects and "arrival" not in aspects:
+            sentences.append("Please confirm on the official portal before you fly.")
+        else:
+            sentences.append("Entry can still be refused at the border, and rules can change, so please confirm on the official portal before you fly.")
     return RAGResult(
         status="answered", answer=" ".join(sentences), context=row_chunk.text,
         sources=[{"id": row_chunk.id, "title": row_chunk.title, "section": row_chunk.section, "url": row_chunk.source}],
@@ -342,28 +367,49 @@ def _visa_answer(kb: KnowledgeBase, query: str, nationality: Optional[str], arab
     """Returns a result for visa questions, or None to fall through to generic retrieval."""
     specific = bool(_SPECIFIC_VISA_TOPICS.search(query))
     if nationality and not specific:
-        res = _visa_row_answer(kb, nationality, query)
+        res = _visa_row_answer(kb, nationality, query, arabic=arabic)
         if res:
             return res
         # Known nationality but not on the e-Visa list we hold
         hits = kb.search("e-visa eligible nationalities listed countries", domains=["visa"], top_k=2, min_coverage=0.3)
         ctx = "\n\n".join(h.chunk.text for h in hits[:1]) or "Visa and entry rules depend on nationality."
-        msg = (f"{nationality} isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. "
-               "Please check with your nearest Egyptian embassy or consulate before travelling "
-               f"(official e-Visa portal: {VISA_PORTAL}).")
+        if arabic:
+            msg = (f"جنسية {nationality} غير مدرجة في قائمة التأشيرة الإلكترونية المتاحة عندي، لذا لا أستطيع تأكيد شروط الدخول. "
+                   f"يرجى التواصل مع أقرب سفارة أو قنصلية مصرية قبل السفر (البوابة الرسمية للتأشيرة الإلكترونية: {VISA_PORTAL}).")
+        else:
+            msg = (f"{nationality} isn't on the e-Visa eligibility list I have, so I can't confirm your entry requirements. "
+                   "Please check with your nearest Egyptian embassy or consulate before travelling "
+                   f"(official e-Visa portal: {VISA_PORTAL}).")
         return RAGResult("answered", msg, ctx, _sources_meta(hits[:1]), "advisories")
     if not nationality and not specific:
-        # Needs the passport to be precise. Give the nationality-independent basics, then ask.
+        # Needs the passport to be precise. Give the nationality-independent basics (plus documents if asked), then ask.
         hits = kb.search(query, domains=["visa"], top_k=2)
-        basics = ("Most visitors apply for the Egypt tourist e-Visa online (single entry USD 30, multiple entry USD 65), "
-                  "with a passport valid for at least 6 months after arrival.")
-        ask = "Which passport do you hold? I'll check whether it's eligible."
-        ctx = "\n\n".join(h.chunk.text for h in hits) or ""
-        # Add the exact facts the basics sentence relies on, so the verifier can ground it
+        wants_docs = bool(re.search(
+            r"\b(?:entry\s+requirements?|requirements?|requirments?|documents?|papers)\b|متطلبات|شروط|مستندات|اوراق|أوراق",
+            query, re.I,
+        ))
+        doc_hits = kb.search("printed copy e-visa travel itinerary hotel booking supporting letter", domains=["visa"], top_k=1, min_coverage=0.2) if wants_docs else []
         fee_hits = kb.search("tourism e-visa fees single multiple entry", domains=["visa"], top_k=1, min_coverage=0.3)
         pv_hits = kb.search("passport valid 6 months after arrival", domains=["visa"], top_k=1, min_coverage=0.3)
-        ctx = "\n\n".join(dict.fromkeys([ctx] + [h.chunk.text for h in fee_hits + pv_hits]))
-        return RAGResult("answered", f"{basics} {ask}", ctx, _sources_meta(hits + fee_hits + pv_hits), "advisories", pending_question=ask)
+        all_hits = hits + doc_hits + fee_hits + pv_hits
+        if arabic:
+            basics = (
+                f"معظم الزوار يقدمون على تأشيرة مصر السياحية الإلكترونية أونلاين عبر {VISA_PORTAL} "
+                "(دخول مرة واحدة 30 دولار أمريكي، دخول متعدد 65 دولار أمريكي)، "
+                "مع جواز سفر ساري لمدة لا تقل عن 6 أشهر بعد الوصول."
+            )
+            if wants_docs:
+                basics += " وتشمل مستندات الدخول: نسخة مطبوعة من التأشيرة الإلكترونية، خط سير الرحلة، وحجز الفندق (أو خطاب دعم لزيارات العمل أو العائلة)."
+            ask = "ما هي جنسيتك أو جواز السفر الذي تحمله؟ سأتحقق من أهليتك."
+        else:
+            basics = ("Most visitors apply for the Egypt tourist e-Visa online (single entry USD 30, multiple entry USD 65), "
+                      "with a passport valid for at least 6 months after arrival.")
+            if wants_docs:
+                basics += (" Required entry documents include a printed copy of the e-Visa, your travel itinerary, "
+                           "and hotel booking details (or a supporting letter for business or family visits).")
+            ask = "Which passport do you hold? I'll check whether it's eligible."
+        ctx = "\n\n".join(dict.fromkeys([h.chunk.text for h in all_hits]))
+        return RAGResult("answered", f"{basics} {ask}", ctx, _sources_meta(all_hits), "advisories", pending_question=ask)
     return None
 
 

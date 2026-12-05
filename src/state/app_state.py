@@ -63,6 +63,9 @@ class AppState(TypedDict, total=False):
     out_of_scope: bool
     candidate_response: str
     retrieved_context: str
+    rag_status: str                     # answered | no_answer | out_of_scope | error (set by the RAG nodes)
+    out_of_scope: bool                  # True => skip verification, response is a safe refusal
+    requested_destination: str          # city/region the user asked about (recommendations)
     is_verified: bool
     verified_response: str
     verification_result: dict[str, Any]

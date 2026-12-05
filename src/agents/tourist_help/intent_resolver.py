@@ -26,9 +26,10 @@ EMERGENCY_KEYWORDS = [
 # Extended advisory keywords to cover transport info, tipping, safety advisories,
 # hospitals, and common tourist questions that must NOT go to the Planner.
 ADVISORY_KEYWORDS = [
-    # Visa & entry
-    "visa", "entry", "passport", "transit", "advisory", "advisories", "customs",
-    "embassy", "immigration", "evisa", "e-visa",
+    # Visa & entry (including common typos)
+    "visa", "viza", "entry", "entry requirements", "requirements", "requirments",
+    "passport", "pasport", "passprot", "transit", "advisory", "advisories", "customs",
+    "embassy", "immigration", "evisa", "eviza", "e-visa", "e-viza",
     # Rules & regulations
     "rules", "regulations", "laws", "dress code", "sim card", "currency",
     # Transport info (factual, not booking)
@@ -42,13 +43,15 @@ ADVISORY_KEYWORDS = [
     # Medical (non-emergency info)
     "pharmacy", "clinic",
     # Arabic equivalents
-    "فيزا", "تأشيرة", "جواز", "مواصلات", "قواعد", "أمان", "أمن",
+    "فيزا", "تأشيرة", "تاشيرة", "جواز", "متطلبات", "شروط", "مواصلات", "قواعد", "أمان", "أمن", "امان", "بقشيش",
 ]
 
 RECOMMENDATION_KEYWORDS = [
-    "recommend", "recommendation", "restaurant", "food", "koshary", "cafe",
-    "cafes", "places", "sights", "attractions", "best spots", "what to see",
-    "museum", "pyramids", "near me", "nearby",
+    "recommend", "recommendation", "recommendations", "restaurant", "restaurants", "food", "koshary", "cafe",
+    "cafes", "places", "sights", "attractions", "best spots", "what to see", "historical", "history",
+    "nature", "quiet", "peaceful", "children", "kids", "family",
+    "museum", "museums", "pyramids", "near me", "nearby",
+    "أماكن", "اماكن", "ترشيح", "اقترح", "مطعم", "مطاعم", "متحف", "متاحف", "تاريخية", "طبيعة", "أطفال", "اطفال",
 ]
 
 PLANNER_KEYWORDS = [
