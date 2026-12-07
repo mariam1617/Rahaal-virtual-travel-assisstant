@@ -595,6 +595,9 @@ def draft_generator_node(state: dict[str, Any]) -> dict[str, Any]:
     LangGraph Node for Story 3.1:
     Builds the draft itinerary and stores it into `current_plan`.
     """
+    user_query = _extract_last_user_text(state)
+    parsed_from_query = extract_constraints_from_text(user_query) if user_query else {}
+
     raw_reqs = state.get("trip_requirements")
     if isinstance(raw_reqs, TripRequirements):
         requirements = raw_reqs
@@ -602,6 +605,22 @@ def draft_generator_node(state: dict[str, Any]) -> dict[str, Any]:
         requirements = TripRequirements.model_validate(raw_reqs)
     else:
         requirements = _extract_requirements_from_messages(state)
+
+    # If the latest user message explicitly names a new destination/duration/budget,
+    # never let stale session/DB requirements override what the user just asked for.
+    overrides: dict[str, Any] = {}
+    if parsed_from_query.get("destination"):
+        overrides["destination"] = parsed_from_query["destination"]
+    if parsed_from_query.get("duration_days"):
+        overrides["duration_days"] = max(1, min(int(parsed_from_query["duration_days"]), 14))
+        # Clear stale start/end dates if the user changed the duration via text
+        if not (requirements.start_date and requirements.end_date and requirements.duration_days == overrides["duration_days"]):
+            overrides["start_date"] = None
+            overrides["end_date"] = None
+    if parsed_from_query.get("total_budget"):
+        overrides["total_budget"] = float(parsed_from_query["total_budget"])
+    if overrides:
+        requirements = requirements.model_copy(update=overrides)
 
     has_complete_dates = bool(requirements.start_date and requirements.end_date)
     if not requirements.destination or (
@@ -626,7 +645,6 @@ def draft_generator_node(state: dict[str, Any]) -> dict[str, Any]:
     )
 
     preferences = state.get("user_preferences")
-    user_query = _extract_last_user_text(state)
     plan = build_draft_itinerary(requirements, preferences, user_query=user_query)
     weather = getattr(plan, "_weather_summary", None)
 

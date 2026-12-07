@@ -35,13 +35,30 @@ def render_history_page(user_id: str | None, service: HistoryService | None = No
         st.info("No approved trips yet. Approve a plan and it will show up here.")
         return
 
-    # --- Trip picker + status pill -------------------------------------------
+    # --- All saved trips overview + picker -----------------------------------
     by_id = {h["history_id"]: h for h in hist}
+    st.caption(f"Saved trips: **{len(hist)}**")
+    if len(hist) > 1:
+        with st.container(border=True):
+            for idx, h in enumerate(hist, start=1):
+                when = h.get("start_date") or (h.get("approved_at") or "")[:10] or "No start date"
+                row = st.columns([4, 1.2, 1])
+                row[0].markdown(f"**{idx}. {h.get('title') or 'Trip'}**  \n:gray[{when}]")
+                row[1].markdown(f"`{h.get('status', 'approved')}`")
+                if row[2].button("Open", key=f"hist_open_{h['history_id']}", use_container_width=True):
+                    st.session_state["hist_trip"] = h["history_id"]
+                    _rerun()
+
+    def _trip_label(hid_key: str) -> str:
+        item = by_id[hid_key]
+        when = item.get("start_date") or (item.get("approved_at") or "")[:10] or hid_key[:6]
+        return f"{item.get('title') or 'Trip'} · {item.get('status', 'approved')} · {when}"
+
     top = st.columns([3, 1])
     hid = top[0].selectbox(
         "Trip",
         list(by_id),
-        format_func=lambda i: by_id[i]["title"],
+        format_func=_trip_label,
         label_visibility="collapsed",
         key="hist_trip",
     )

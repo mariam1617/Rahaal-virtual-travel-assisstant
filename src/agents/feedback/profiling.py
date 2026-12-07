@@ -43,6 +43,22 @@ _DESTINATION_ALIASES: list[tuple[str, str]] = [
     ("giza", "Giza"),
     ("siwa", "Siwa"),
     ("taba", "Taba"),
+    ("شرم الشيخ", "Sharm El Sheikh"),
+    ("شرم", "Sharm El Sheikh"),
+    ("الإسكندرية", "Alexandria"),
+    ("الاسكندرية", "Alexandria"),
+    ("الغردقة", "Hurghada"),
+    ("مرسى علم", "Marsa Alam"),
+    ("الجونة", "El Gouna"),
+    ("الأقصر", "Luxor"),
+    ("الاقصر", "Luxor"),
+    ("أسوان", "Aswan"),
+    ("اسوان", "Aswan"),
+    ("القاهرة", "Cairo"),
+    ("دهب", "Dahab"),
+    ("الجيزة", "Giza"),
+    ("سيوة", "Siwa"),
+    ("الفيوم", "Fayoum"),
 ]
 
 _WORD_NUMBERS: dict[str, int] = {

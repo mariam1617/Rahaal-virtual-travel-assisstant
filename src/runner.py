@@ -80,7 +80,7 @@ def run_turn(
     owner_key: str,
     config: dict[str, typing.Any],
     extra: dict[str, typing.Any] | None = None,
-    inject_requirements: bool = True,
+    inject_requirements: bool = False,
 ) -> dict[str, typing.Any]:
     early = rating_reply(owner_key, user_text)      # history/rating chat is answered here, graph skipped
     if early is not None:
@@ -94,13 +94,13 @@ def run_turn(
         **reset,
         **(extra or {}),
     }
-    if plan is not None:
+    if plan is not None and "current_plan" not in (extra or {}):
         state["current_plan"] = plan
-    if previously_profiling and conversation_requirements is not None:
-        if "trip_requirements" not in (extra or {}):
+    explicit_reqs = "trip_requirements" in (extra or {})
+    if not explicit_reqs:
+        if previously_profiling and conversation_requirements is not None:
             state["trip_requirements"] = conversation_requirements
-    elif inject_requirements and requirements is not None:
-        if "trip_requirements" not in (extra or {}):
+        elif inject_requirements and requirements is not None:
             state["trip_requirements"] = requirements
     result = graph.invoke(state, config)
     _persist(owner_key, result, fallback_requirements=state.get("trip_requirements"))
@@ -117,6 +117,9 @@ def run_turn(
     elif previously_profiling and (
         result.get("profiling_handoff")
         or "planner" in result.get("completed_steps", [])
+        or result.get("current_plan") is not None
+        or result.get("needs_profiling") is False
+        or explicit_reqs
     ):
         repository.clear_requirements(owner_key)
     return result
@@ -130,6 +133,12 @@ def resume_turn(
     config: typing.Dict[str, typing.Any],
 ) -> typing.Dict[str, typing.Any]:
     result = graph.invoke(Command(resume=resume_value), config)
-    _, stored_reqs = _get_plan_repository().load_active(owner_key)
+    repository = _get_plan_repository()
+    _, stored_reqs = repository.load_active(owner_key)
     _persist(owner_key, result, fallback_requirements=stored_reqs)
+    if result.get("needs_profiling") is not True:
+        try:
+            repository.clear_requirements(owner_key)
+        except Exception:
+            logger.warning("Could not clear conversation requirements on resume", exc_info=True)
     return result
