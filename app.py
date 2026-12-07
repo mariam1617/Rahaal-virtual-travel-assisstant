@@ -475,6 +475,8 @@ def dispatch_specialist(route, text, state):
                 "plan": plan,
                 "thread_id": graph_config["configurable"]["thread_id"],
                 "interrupt_payload": interrupt_payload,
+                "use_supervisor": False,
+                "requirements": requirements,
             }
         plan = result.get("current_plan")
         plan_dict = plan.model_dump() if hasattr(plan, "model_dump") else plan
@@ -1043,13 +1045,26 @@ def render_approval_panel():
             )
 
     if approve_clicked or reject_clicked:
-        resume_config = {"configurable": {"thread_id": pending["thread_id"]}}
+        from src.state.schema import GeneratedPlan
+
         payload = pending.get("interrupt_payload") or {}
         plan_obj = pending.get("plan") or {}
-        expected_plan_id = payload.get("plan_id") or plan_obj.get("plan_id")
-        expected_plan_version = payload.get("plan_version") or plan_obj.get(
-            "plan_version"
+        saved_reqs = pending.get("requirements")
+        expected_plan_id = payload.get("plan_id") or (
+            plan_obj.get("plan_id") if isinstance(plan_obj, dict) else getattr(plan_obj, "plan_id", None)
         )
+        expected_plan_version = payload.get("plan_version") or (
+            plan_obj.get("plan_version") if isinstance(plan_obj, dict) else getattr(plan_obj, "plan_version", None)
+        )
+
+        try:
+            pinned_plan = (
+                plan_obj
+                if isinstance(plan_obj, GeneratedPlan)
+                else GeneratedPlan.model_validate(plan_obj)
+            )
+        except Exception:
+            pinned_plan = None
 
         resume_value = {
             "approved": bool(approve_clicked),
@@ -1066,79 +1081,121 @@ def render_approval_panel():
             auth_user.get("user_id"),
             st.session_state.get("session_id", "streamlit-default"),
         )
-        resumed = resume_turn(
-            resume_graph,
-            resume_value,
-            owner_key=owner_key,
-            config=resume_config,
+
+        # Only resume the graph when a paused checkpoint actually exists for this thread;
+        # otherwise Command(resume=...) would restart from START and regenerate a default Cairo plan.
+        has_paused_checkpoint = False
+        try:
+            snap = resume_graph.get_state(resume_config)
+            has_paused_checkpoint = bool(snap and getattr(snap, "next", None))
+        except Exception:
+            has_paused_checkpoint = False
+
+        resumed = None
+        resumed_interrupt = None
+        if has_paused_checkpoint:
+            resumed = resume_turn(
+                resume_graph,
+                resume_value,
+                owner_key=owner_key,
+                config=resume_config,
+            )
+            resumed_interrupt = get_interrupt_payload(resumed)
+
+        resumed_plan = resumed.get("current_plan") if isinstance(resumed, dict) else None
+        resumed_plan_id = (
+            getattr(resumed_plan, "plan_id", None)
+            if resumed_plan is not None and not isinstance(resumed_plan, dict)
+            else (resumed_plan or {}).get("plan_id")
+            if isinstance(resumed_plan, dict)
+            else None
         )
 
-        resumed_interrupt = get_interrupt_payload(resumed)
+        # Never let a mismatched or re-interrupted graph overwrite the exact plan the user reviewed
+        mismatch = bool(
+            resumed_interrupt
+            or (expected_plan_id and resumed_plan_id and resumed_plan_id != expected_plan_id)
+        )
 
-        if resumed_interrupt:
-            # Still interrupted after exhausting retries (or user rejected – new plan needed)
-            interrupt_plan = (
-                resumed_interrupt.get("plan")
-                if isinstance(resumed_interrupt, dict)
-                else None
-            )
-            pending_plan = interrupt_plan or resumed.get("current_plan") or plan_obj
-            st.session_state.pending_approval = {
-                "plan": pending_plan,
-                "thread_id": pending["thread_id"],
-                "interrupt_payload": resumed_interrupt,
-                "use_supervisor": pending.get("use_supervisor", False),
-            }
-            response = resumed.get("response") or format_itinerary(pending_plan)
-            route_used = "planner"
-        else:
-            resumed_plan = resumed.get("current_plan")
-            resumed_plan_id = (
-                getattr(resumed_plan, "plan_id", None)
-                if resumed_plan is not None and not isinstance(resumed_plan, dict)
-                else (resumed_plan or {}).get("plan_id")
-                if isinstance(resumed_plan, dict)
-                else None
-            ) or expected_plan_id
+        plan_title = (
+            pinned_plan.title
+            if pinned_plan is not None
+            else (plan_obj.get("title") if isinstance(plan_obj, dict) else "your itinerary")
+        ) or "your itinerary"
+
+        if approve_clicked:
+            if not mismatch and resumed_plan is not None:
+                approved_plan = (
+                    resumed_plan
+                    if isinstance(resumed_plan, GeneratedPlan)
+                    else GeneratedPlan.model_validate(resumed_plan)
+                )
+            elif pinned_plan is not None:
+                approved_plan = pinned_plan.model_copy(update={"status": "approved"})
+            else:
+                approved_plan = None
 
             if (
-                approve_clicked
-                and expected_plan_id
-                and resumed_plan_id != expected_plan_id
+                not mismatch
+                and isinstance(resumed, dict)
+                and resumed.get("booking_status") == "confirmed"
             ):
-                response = (
-                    "Stale approval detected: the itinerary changed before confirmation. "
-                    "Please review the updated plan."
+                _runner_persist(
+                    owner_key,
+                    {**resumed, "current_plan": approved_plan or resumed_plan, "approval_status": "approved"},
+                    fallback_requirements=saved_reqs,
                 )
-                route_used = "planner"
-            elif approve_clicked:
-                approved_plan = resumed_plan or plan_obj
-                exec_thread_id = f"execution-{st.session_state.get('session_id', 'streamlit-default')}"
+                exec_resp = resumed.get("response") or ""
+                if exec_resp.strip() == "Your itinerary was approved and is ready for execution.":
+                    exec_resp = f"Approved and booked **{plan_title}**."
+                response = f"**{plan_title}** approved & saved to your trip history.\n\n{exec_resp}".strip()
+                route_used = "execution"
+            elif approved_plan is not None:
+                exec_thread_id = f"execution-{st.session_state.get('session_id', 'streamlit-default')}-{expected_plan_id or 'plan'}"
+                exec_input: dict[str, Any] = {
+                    "approval_status": "approved",
+                    "current_plan": approved_plan,
+                    "user_id": auth_user.get("user_id"),
+                }
+                if saved_reqs is not None:
+                    exec_input["trip_requirements"] = saved_reqs
                 exec_result = execution_app.invoke(
-                    {
-                        "approval_status": "approved",
-                        "current_plan": approved_plan,
-                        "user_id": (st.session_state.get("auth_user") or {}).get(
-                            "user_id"
-                        ),
-                    },
+                    exec_input,
                     config={"configurable": {"thread_id": exec_thread_id}},
                 )
-                _runner_persist(owner_key, exec_result)
-
-                response = (
-                    exec_result.get("response")
-                    or "Itinerary approved and booking/calendar execution completed."
+                _runner_persist(
+                    owner_key,
+                    {**exec_result, "approval_status": "approved"},
+                    fallback_requirements=saved_reqs,
                 )
+                exec_resp = (
+                    exec_result.get("response")
+                    or f"Itinerary **{plan_title}** approved and booking/calendar execution completed."
+                )
+                response = f"**{plan_title}** approved & saved to your trip history.\n\n{exec_resp}".strip()
                 route_used = "execution"
             else:
-                response = (
-                    "Itinerary rejected. No bookings or charges were made. "
-                    "Tell me what you'd like to adjust and I can update or replan it."
+                response = "Could not locate the approved itinerary. Please try generating it again."
+                route_used = "planner"
+        else:
+            if pinned_plan is not None:
+                rejected_plan = pinned_plan.model_copy(update={"status": "review"})
+                _runner_persist(
+                    owner_key,
+                    {
+                        "current_plan": rejected_plan,
+                        "approval_status": "rejected",
+                        "trip_requirements": saved_reqs,
+                    },
+                    fallback_requirements=saved_reqs,
                 )
-                route_used = "feedback"
+            response = (
+                f"Itinerary **{plan_title}** rejected. No bookings or charges were made. "
+                "Tell me what you'd like to adjust and I can update or replan it."
+            )
+            route_used = "feedback"
 
-            st.session_state.pending_approval = None
+        st.session_state.pending_approval = None
         st.session_state.messages.append(
             {
                 "role": "assistant",
@@ -1197,6 +1254,7 @@ def handle_prompt(prompt, user, trip_requirements=None, display_text=None):
     }
     if trip_requirements is not None:
         state["trip_requirements"] = trip_requirements
+        st.session_state.pending_approval = None
 
     if st.session_state.get("guest_preferences") is not None:
         state["user_preferences"] = st.session_state.guest_preferences
@@ -1263,6 +1321,7 @@ def handle_prompt(prompt, user, trip_requirements=None, display_text=None):
                     "thread_id": supervisor_thread_id,
                     "interrupt_payload": supervisor_interrupt,
                     "use_supervisor": True,  # resume via supervisor graph, not planner directly
+                    "requirements": trip_requirements or final_state.get("trip_requirements"),
                 }
                 plan_dict = (
                     plan
@@ -1275,6 +1334,8 @@ def handle_prompt(prompt, user, trip_requirements=None, display_text=None):
                     "plan": plan_dict,
                     "thread_id": supervisor_thread_id,
                     "interrupt_payload": supervisor_interrupt,
+                    "use_supervisor": True,
+                    "requirements": trip_requirements or final_state.get("trip_requirements"),
                 }
             else:
                 specialist_response = final_state.get("response")
@@ -1292,6 +1353,8 @@ def handle_prompt(prompt, user, trip_requirements=None, display_text=None):
                     "plan": specialist_response["plan"],
                     "thread_id": specialist_response["thread_id"],
                     "interrupt_payload": specialist_response.get("interrupt_payload"),
+                    "use_supervisor": specialist_response.get("use_supervisor", False),
+                    "requirements": specialist_response.get("requirements"),
                 }
                 should_rerun_for_approval = True
         else:
